@@ -71,7 +71,7 @@ function paint(){
 function change(){scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change();refreshFocus()}
 function controls(){
- $('quick').replaceChildren();['Original','1B','1C'].forEach(n=>button($('quick'),n==='Original'?'Off':labelFor(n),()=>setStyle(n),current.s.preset===n).title=n)
+ renderPresets()
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
  $('tabs').replaceChildren();Object.keys(groups).forEach(n=>button($('tabs'),n,()=>{tab=n;controls()},tab===n))
  $('sliders').replaceChildren()
@@ -114,27 +114,47 @@ function chooseReference(){
  $('ref').click()
 }
 $('sendRef').onclick=chooseReference
-function presets(){
- show('Presets')
- button(article,'＋ Enviar referência',chooseReference,true)
- function option(n,description=''){
-  let b=button(article,labelFor(n)+description,()=>{setStyle(n);modal.close()},current.s.preset===n)
-  b.classList.add('swatch')
-  if(cinemaInfo.has(n)){let info=document.createElement('small');info.textContent=cinemaInfo.get(n);b.classList.add('cinema');b.append(info)} if(styles[n]){
+const presetBox=$('choose').parentElement
+$('choose').setAttribute('aria-controls','quick')
+$('choose').setAttribute('aria-expanded','false')
+function renderPresets(){
+ const host=$('quick'),expanded=presetBox.classList.contains('expanded')
+ const keys=['Original','1B','1C']
+ if(expanded)keys.push(...cinemaInfo.keys(),...customNames().reverse())
+ const signature=JSON.stringify([expanded,keys])
+ if(host.dataset.items!==signature){
+  host.dataset.items=signature
+  host.replaceChildren()
+  for(const n of keys){
+   const b=button(host,n==='Original'?(expanded?'Original':'Off'):labelFor(n),()=>{setStyle(n);if(expanded&&matchMedia('(max-width:820px)').matches)stage.scrollIntoView({block:'start'})})
+   if(!expanded)continue
    const chip=document.createElement('span')
-   chip.style.background='linear-gradient(120deg,'+styles[n].slice(0,3).map(([y,r,g,b])=>'rgb('+[r,g,b].map(t=>Math.round(clamp(y*1.45+t*2,0,255))).join(',')+')').join(',')+')'
+   chip.className='toneChip'
+   if(styles[n])chip.style.background='linear-gradient(120deg,'+styles[n].slice(0,3).map(([y,r,g,b])=>'rgb('+[r,g,b].map(t=>Math.round(clamp(y*1.45+t*2,0,255))).join(',')+')').join(',')+')'
    b.prepend(chip)
+   const description=cinemaInfo.get(n)||(n==='1B'?'Petróleo e âmbar':n==='1C'?'Urbano frio':'')
+   if(description){
+    const info=document.createElement('small')
+    info.textContent=description;b.append(info)
+   }
   }
  }
- article.insertAdjacentHTML('beforeend','<h3>Cinema · Série B</h3>');for(const k of cinemaInfo.keys())option(k)
- let list=customNames()
- if(list.length){
-  article.insertAdjacentHTML('beforeend','<h3>Meus presets</h3>')
-  list.reverse().forEach(n=>option(n))
+ keys.forEach((n,i)=>{
+  const active=current.s.preset===n,b=host.children[i]
+  b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)
+ })
+}
+function presets(e){
+ const expanded=e?.currentTarget!==$('choose')||!presetBox.classList.contains('expanded')
+ presetBox.classList.toggle('expanded',expanded)
+ $('choose').setAttribute('aria-expanded',expanded)
+ renderPresets()
+ if(expanded){
+  $('edit').scrollTop=0
+  const host=$('quick'),selected=host.querySelector('.on')
+  host.scrollTop=selected?selected.offsetTop-host.clientHeight/3:0
+  if(matchMedia('(max-width:820px)').matches)stage.scrollIntoView({block:'start'})
  }
- article.insertAdjacentHTML('beforeend','<h3>Okka</h3>')
- option('Original');option('1B','  ·  1B  ·  Petróleo e âmbar');option('1C','  ·  1C  ·  Urbano frio')
- modal.scrollTop=0
 }
 let refStrip=null
 modal.addEventListener('close',()=>{refStrip?.destroy();refStrip=null})
@@ -176,7 +196,7 @@ async function previewReference(choices,n){
     field.focus();return
    }
    styles[n]=bands
-   let message='Preset salvo e aplicado. Acesse em Presets → Meus presets.'
+   let message='Preset salvo e aplicado. Acesse no fim da lista de Presets.'
    try{localStorage.setItem('okka',JSON.stringify(Object.fromEntries(customNames().map(k=>[k,styles[k]]))))}
    catch{message='Preset aplicado. O navegador só permitiu salvar nesta sessão.'}
    setStyle(n);modal.close();notify(message)
