@@ -30,7 +30,25 @@ function surface(img,rot,max=Infinity){
  let g=c.getContext('2d',{willReadFrequently:true});g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/2);g.drawImage(img,-w*r/2,-h*r/2,w*r,h*r);g.resetTransform();img.close?.();return c
 }
 function pixels(c){return c.getContext('2d').getImageData(0,0,c.width,c.height)}
+const names={'1B':'Ember','1C':'Slate'}
+const labelFor=n=>Object.hasOwn(names,n)?names[n]:n
+let held=null,edited=null
+function release(e){
+ if(held===null||(e?.pointerId!=null&&e.pointerId!==held))return
+ held=null;before=false;paint()
+}
+canvas.title='Mantenha pressionado para ver o original'
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onpointerdown=e=>{
+ if(!pic||!e.isPrimary||e.button!==0)return
+ canvas.setPointerCapture(e.pointerId)
+ held=e.pointerId;before=true;paint()
+}
+for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release)
+window.addEventListener('blur',release)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 async function openPhoto(n){
+ held=null;edited=null
  index=n;current=photos[n];let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
  $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery()
@@ -40,16 +58,17 @@ async function openPhoto(n){
  }catch{$('format').textContent='Formato incompatível';notify('Tente uma foto JPEG, PNG ou WebP.')}
 }
 function paint(){
- $('look').textContent=before?'Antes':current.s.preset;$('compare').classList.toggle('on',before)
+ $('look').textContent=before?'Antes':labelFor(current.s.preset);$('compare').classList.toggle('on',before)
  cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
  if(!pic)return
  let s=current.s
- ctx.putImageData(before?pic:grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev),0,0)
+ if(!before&&!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
+ ctx.putImageData(before?pic:edited,0,0)
  })}
-function change(){before=false;paint()}
+function change(){edited=null;before=held!==null;paint()}
 function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change()}
 function controls(){
- $('quick').replaceChildren();['Original','1B','1C'].forEach(n=>button($('quick'),n==='Original'?'Off':n,()=>setStyle(n),current.s.preset===n).title=n)
+ $('quick').replaceChildren();['Original','1B','1C'].forEach(n=>button($('quick'),n==='Original'?'Off':labelFor(n),()=>setStyle(n),current.s.preset===n).title=n)
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
  $('tabs').replaceChildren();Object.keys(groups).forEach(n=>button($('tabs'),n,()=>{tab=n;controls()},tab===n))
  $('sliders').replaceChildren()
@@ -87,14 +106,14 @@ function collection(){
 }
 function presets(){
  show('Presets','<p>Escolha a cor e ajuste a intensidade na aba Detalhe.</p>')
- for(let n of ['Original',...Object.keys(styles)])button(article,n+({'1B':'  ·  Petróleo e âmbar','1C':'  ·  Urbano frio'}[n]||''),()=>{setStyle(n);modal.close()},current.s.preset===n)
+ for(let n of ['Original',...Object.keys(styles)])button(article,labelFor(n)+({'1B':'  ·  1B  ·  Petróleo e âmbar','1C':'  ·  1C  ·  Urbano frio'}[n]||''),()=>{setStyle(n);modal.close()},current.s.preset===n)
  button(article,'＋ Criar a partir de uma referência',()=>$('ref').click())
 }
 $('ref').onchange=async e=>{
  let f=e.target.files[0];if(!f)return;e.target.value=''
  try{let bands=profile(pixels(surface(await decode(f),0,180)).data)
  show('Novo preset','<p>Salvo neste navegador. Só os valores de cor serão guardados.</p><input id="name" maxlength="24" placeholder="Nome do preset"><p id="error"></p>')
- button(article,'Salvar e aplicar',()=>{let n=$('name').value.trim();if(!n||n in styles||n==='Original')return $('error').textContent='Escolha outro nome.'
+ button(article,'Salvar e aplicar',()=>{let n=$('name').value.trim();if(!n||n in styles||['ember','slate','original'].includes(n.toLowerCase()))return $('error').textContent='Escolha outro nome.'
  styles[n]=bands;try{localStorage.okka=JSON.stringify(Object.fromEntries(Object.entries(styles).filter(([key])=>!["1B","1C"].includes(key))))}catch{notify('Disponível apenas nesta sessão')};setStyle(n);modal.close()})
  }catch{show('Referência inválida','<p>Use JPEG, PNG ou WebP.</p>')}}
 function importFiles(){$('files').click()}
@@ -106,7 +125,7 @@ function loadFiles(files){
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. As fotos da sessão saem ao recarregar a página. Exporte antes de fechar.</p><p>Use as setas para navegar e Antes para comparar. As miniaturas mostram os originais. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. As fotos da sessão saem ao recarregar a página. Exporte antes de fechar.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. As miniaturas mostram os originais. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}

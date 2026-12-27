@@ -21,11 +21,28 @@ function meter(d){
  for(let i=0;i<d.length;i+=4*Math.max(1,Math.floor(d.length/400000))){
  if(d[i+3]>100){hist[(.25*d[i]+.65*d[i+1]+.1*d[i+2])|0]++;n++}}
  function pct(p){let s=0;for(let j=0;j<256;j++)if((s+=hist[j])>=n*p)return j}
- return clamp(Math.log2(112/Math.max(1,pct(.5)))*.78,-1.25,pct(.97)>238?.38:1.35)
+ if(!n)return 0
+ const mid=.5*pct(.50)+.25*(pct(.25)+pct(.75))
+ const span=pct(.99)-pct(.01)
+ // Wide dynamic range and intentionally dark/bright scenes need smaller shifts.
+ const shift=clamp((117-mid)*.52,-32,32)
+ return shift*(1-.38*clamp((span-155)/90))
+}
+// Midtone curve with fixed black and white points and nearly unit slope at both ends.
+// The same monotone curve for all channels keeps neutral pixels neutral.
+function balance(d,shift){
+ const lut=new Uint8ClampedArray(256)
+ for(let j=0;j<256;j++){
+  const x=j/255
+  lut[j]=j+shift*16*x*x*(1-x)*(1-x)
+ }
+ for(let i=0;i<d.length;i+=4){
+  d[i]=lut[d[i]];d[i+1]=lut[d[i+1]];d[i+2]=lut[d[i+2]]
+ }
 }
 function grade(pic,s,ref,ev){
  const {data:d,width:w,height:h}=pic,k=ref?s.mix/100:0
- const gain=2**((s.exposure/50+(s.auto?ev:0))*.62),cont=2**(s.contrast/95+k*.25)
+ const gain=2**((s.exposure/50)*.62),cont=2**(s.contrast/95+k*.25)
  const table=new Float32Array(1024)
  for(let j=0;j<256;j++){
  let l=j/255,low=(1-l)**3,high=l**3
@@ -57,6 +74,7 @@ function grade(pic,s,ref,ev){
  let mid=(y-1)%3*stride,up=(y-2)%3*stride,down=y%3*stride
  for(let j=4;j<stride-4;j++)if(j%4!==3)d[(y-1)*stride+j]+=sharp*(a[mid+j]-(a[mid+j-4]+a[mid+j+4]+a[up+j]+a[down+j])*.25)
  }}
+ if(s.auto&&ev)balance(d,ev)
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
