@@ -54,7 +54,7 @@ async function openPhoto(n){
  held=null;edited=null;gesture=guideLine=null
  index=n;current=photos[n];let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
- $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();refreshFocus();drawGuides()
+ $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
  try{let img=await decode(p.file);if(seq!==id){img.close?.();return}
  $('format').textContent=(p.rot%2?img.height+' × '+img.width:img.width+' × '+img.height)
  let c=surface(img,p.rot,1440);canvas.width=c.width;canvas.height=c.height;setBase(c);paint();refreshFocus()
@@ -66,7 +66,7 @@ function paint(){
  if(!pic)return
  let s=current.s
  if(!before&&!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
- ctx.putImageData(before?originalPixels:edited,0,0);drawGuides()
+ ctx.putImageData(before?originalPixels:edited,0,0);if(!before)film.live(current,canvas);drawGuides()
  })}
 function change(){edited=null;before=held!==null;paint()}
 function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change();refreshFocus()}
@@ -135,9 +135,15 @@ function presets(){
  option('Original');option('1B','  ·  1B  ·  Petróleo e âmbar');option('1C','  ·  1C  ·  Urbano frio')
  modal.scrollTop=0
 }
-$('ref').onchange=async e=>{
- const file=e.target.files[0];if(!file)return
- e.target.value=''
+let refStrip=null
+modal.addEventListener('close',()=>{refStrip?.destroy();refStrip=null})
+$('ref').onchange=e=>{
+ const choices=Array.from(e.target.files,f=>item(f,f.name));e.target.value=''
+ if(choices.length)previewReference(choices,0)
+}
+async function previewReference(choices,n){
+ const file=choices[n].file
+ refStrip?.destroy();refStrip=null
  show('Nova referência','<p id="reading">Analisando as cores no dispositivo…</p>')
  const reading=$('reading')
  try{
@@ -145,6 +151,13 @@ $('ref').onchange=async e=>{
   if(!modal.open||!reading.isConnected)return
   const bands=profile(pixels(image).data)
   show('Nova referência','<div class="samples"><figure id="source"><figcaption>Referência</figcaption></figure><figure id="result"><figcaption>Prévia na foto</figcaption></figure></div><button id="replaceRef">Trocar referência</button><label for="presetName">Nome do preset</label><input id="presetName" maxlength="24" autocomplete="off" placeholder="Ex. Sunset"><p id="warning" role="alert"></p><p class="note">Apenas o nome e os ajustes de cor ficam salvos neste navegador.</p>')
+  if(choices.length>1){
+   const panel=document.createElement('div')
+   panel.id='refFilm';panel.setAttribute('aria-label','Referências')
+   article.querySelector('.samples').after(panel)
+   refStrip=filmstrip(panel,i=>previewReference(choices,i))
+   refStrip.select(choices,n)
+  }
   $('source').prepend(image)
   if(pic){
    const preview=document.createElement('canvas')
@@ -154,7 +167,7 @@ $('ref').onchange=async e=>{
    $('result').prepend(preview)
   }else $('result').textContent='Importe uma foto para testar o preset depois.'
   $('replaceRef').onclick=chooseReference
-  const field=$('presetName')
+  const field=$('presetName');field.value=choices[n].draft||'';field.oninput=()=>choices[n].draft=field.value
   function save(){
    const n=field.value.trim().normalize('NFC')
    if(!n||n in styles||['Original','Ember','Slate','Off',...Object.keys(styles)].some(key=>key.toLowerCase()===n.toLowerCase())){
@@ -190,7 +203,7 @@ $('reset').onclick=()=>{current.s=clean();current.rot=0;openPhoto(index)}
 $('compare').onclick=()=>{before=!before;paint()}
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('zoom').onclick=()=>{if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
+$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
 window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()

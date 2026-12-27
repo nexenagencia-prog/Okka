@@ -89,7 +89,7 @@ function options(){
  }
 }
 function dimensions(){
- const w=stage.clientWidth,h=stage.clientHeight,r=Math.min(w/canvas.width,h/canvas.height)
+ const w=$('viewport').clientWidth,h=$('viewport').clientHeight,r=Math.min(w/canvas.width,h/canvas.height)
  return [canvas.width*r,canvas.height*r]
 }
 function drawGuides(){
@@ -120,7 +120,7 @@ function drawGuides(){
  }
  guides.innerHTML=result
 }
-new ResizeObserver(drawGuides).observe(stage)
+new ResizeObserver(drawGuides).observe($('viewport'))
 function point(e){
  const r=guides.getBoundingClientRect()
  return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)]
