@@ -24,10 +24,13 @@ async function decode(file){
  let img=new Image(),url=URL.createObjectURL(file);img.src=url
  try{await img.decode();return img}finally{URL.revokeObjectURL(url)}
  }}
-function surface(img,rot,max=Infinity){
+function surface(img,rot,max=Infinity,angle=0){
  let c=document.createElement('canvas'),w=img.width,h=img.height,r=Math.min(1,max/Math.max(w,h))
  c.width=Math.max(1,Math.round((rot%2?h:w)*r));c.height=Math.max(1,Math.round((rot%2?w:h)*r))
- let g=c.getContext('2d',{willReadFrequently:true});g.translate(c.width/2,c.height/2);g.rotate(rot*Math.PI/2);g.drawImage(img,-w*r/2,-h*r/2,w*r,h*r);g.resetTransform();img.close?.();return c
+ let g=c.getContext('2d',{willReadFrequently:true});g.translate(c.width/2,c.height/2);const rad=angle*Math.PI/180
+ // Minimum uniform zoom that keeps all four final corners inside the source.
+ const scale=Math.cos(rad)+Math.abs(Math.sin(rad))*Math.max(c.width/c.height,c.height/c.width)
+ g.scale(scale,scale);g.rotate(rot*Math.PI/2+rad);g.drawImage(img,-w*r/2,-h*r/2,w*r,h*r);g.resetTransform();img.close?.();return c
 }
 function pixels(c){return c.getContext('2d').getImageData(0,0,c.width,c.height)}
 const names={'1B':'Ember','1C':'Slate'}
@@ -48,13 +51,13 @@ for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEv
 window.addEventListener('blur',release)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 async function openPhoto(n){
- held=null;edited=null
+ held=null;edited=null;gesture=guideLine=null
  index=n;current=photos[n];let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
- $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery()
+ $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();refreshFocus();drawGuides()
  try{let img=await decode(p.file);if(seq!==id){img.close?.();return}
  $('format').textContent=(p.rot%2?img.height+' × '+img.width:img.width+' × '+img.height)
- let c=surface(img,p.rot,1440);pic=pixels(c);ev=meter(pic.data);canvas.width=c.width;canvas.height=c.height;paint()
+ let c=surface(img,p.rot,1440);canvas.width=c.width;canvas.height=c.height;setBase(c);paint();refreshFocus()
  }catch{$('format').textContent='Formato incompatível';notify('Tente uma foto JPEG, PNG ou WebP.')}
 }
 function paint(){
@@ -63,10 +66,10 @@ function paint(){
  if(!pic)return
  let s=current.s
  if(!before&&!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
- ctx.putImageData(before?pic:edited,0,0)
+ ctx.putImageData(before?originalPixels:edited,0,0);drawGuides()
  })}
 function change(){edited=null;before=held!==null;paint()}
-function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change()}
+function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change();refreshFocus()}
 function controls(){
  $('quick').replaceChildren();['Original','1B','1C'].forEach(n=>button($('quick'),n==='Original'?'Off':labelFor(n),()=>setStyle(n),current.s.preset===n).title=n)
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
@@ -178,7 +181,7 @@ function loadFiles(files){
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. As fotos da sessão saem ao recarregar a página. Exporte antes de fechar.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. As miniaturas mostram os originais. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. As fotos da sessão saem ao recarregar a página. Exporte antes de fechar.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Em Foco, escolha presets na lista vertical. Use Degradê para escurecer uma região ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
@@ -187,7 +190,7 @@ $('reset').onclick=()=>{current.s=clean();current.rot=0;openPhoto(index)}
 $('compare').onclick=()=>{before=!before;paint()}
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('zoom').onclick=()=>{if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? Os originais serão preservados.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s};modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
+$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
-window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape')stage.classList.remove('full','zoomed');if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
-icons();openPhoto(0)
+window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
+icons()

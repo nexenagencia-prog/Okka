@@ -13,7 +13,7 @@ function archive(){
  },finish(){let count=entries.length/4;return new Blob([...parts,...entries,pack([0x06054b50,4],[0,4],[count,2],[count,2],[entries.reduce((s,e)=>s+e.length,0),4],[bytes,4],[0,2])],{type:'application/zip'})}}
 }
 async function render(p,worker){
- let c=surface(await decode(p.file),p.rot)
+ let c=surface(await decode(p.file),p.rot,Infinity,p.s.angle)
  try{let pic=pixels(c),ev=meter(pic.data),ref=styles[p.s.preset]
  let result=await new Promise((resolve,reject)=>{worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage({pic,s:p.s,ref,ev},[pic.data.buffer])})
  let g=c.getContext('2d');g.putImageData(result,0,0);g.globalCompositeOperation='destination-over';g.fillStyle='white';g.fillRect(0,0,c.width,c.height)

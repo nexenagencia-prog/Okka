@@ -75,9 +75,28 @@ function grade(pic,s,ref,ev){
  for(let j=4;j<stride-4;j++)if(j%4!==3)d[(y-1)*stride+j]+=sharp*(a[mid+j]-(a[mid+j-4]+a[mid+j+4]+a[up+j]+a[down+j])*.25)
  }}
  if(s.auto&&ev)balance(d,ev)
+ if(s.gradient)linearMask(pic,s.gradient)
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
  grade(p.pic,p.s,p.ref,p.ev)
  postMessage(p.pic,[p.pic.data.buffer])
+}
+
+// Both endpoints are stored relative to the displayed, straightened frame.
+function linearMask({data,width,height},{x1,y1,x2,y2,power}){
+ const dx=(x2-x1)*width,dy=(y2-y1)*height,len2=dx*dx+dy*dy
+ if(!power||len2<.01)return
+ const inc=dx/len2,amount=2**(power/2.2)-1
+ for(let y=0;y<height;y++){
+  let t=((y+.5-y1*height)*dy+(.5-x1*width)*dx)/len2
+  for(let i=y*width*4,end=i+width*4;i<end;i+=4,t+=inc){
+   if(t>=1)continue
+   const u=clamp(1-t),v=amount*u*u*(3-2*u)
+   for(let c=i;c<i+3;c++){
+    const a=data[c]
+    data[c]=v<0?a*(1+v):a*(1+v)/(1+v*a/255)
+   }
+  }
+ }
 }
