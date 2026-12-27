@@ -52,7 +52,7 @@ window.addEventListener('blur',release)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 async function openPhoto(n){
  held=null;edited=null;gesture=guideLine=null
- index=n;current=photos[n];let p=current,id=++seq;pic=null;before=false
+ index=n;current=photos[n];scheduleSave();let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
  $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
  try{let img=await decode(p.file);if(seq!==id){img.close?.();return}
@@ -68,7 +68,7 @@ function paint(){
  if(!before&&!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
  ctx.putImageData(before?originalPixels:edited,0,0);if(!before)film.live(current,canvas);drawGuides()
  })}
-function change(){edited=null;before=held!==null;paint()}
+function change(){scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change();refreshFocus()}
 function controls(){
  $('quick').replaceChildren();['Original','1B','1C'].forEach(n=>button($('quick'),n==='Original'?'Off':labelFor(n),()=>setStyle(n),current.s.preset===n).title=n)
@@ -107,7 +107,7 @@ function collection(){
  function page(){$('grid').replaceChildren();$('grid').scrollTop=0;list.slice(start,start+24).forEach(n=>tile($('grid'),n));$('range').textContent=(list.length?start+1:0)+' – '+Math.min(start+24,list.length)+' de '+list.length}
  $('back').onclick=()=>{start=Math.max(0,start-24);page()};$('next').onclick=()=>{if(start+24<list.length)start+=24;page()};$('find').oninput=e=>{list=photos.map((p,i)=>i).filter(i=>photos[i].name.toLowerCase().includes(e.target.value.toLowerCase()));start=0;page()};$('more').onclick=()=>{modal.close();importFiles()};page()
 }
-function customNames(){return Object.keys(styles).filter(n=>!['1B','1C'].includes(n))}
+function customNames(){return Object.keys(styles).filter(n=>!cinemaInfo.has(n)&&!['1B','1C'].includes(n))}
 function chooseReference(){
  if(modal.open)modal.append($('ref'))
  else document.body.append($('ref'))
@@ -120,12 +120,13 @@ function presets(){
  function option(n,description=''){
   let b=button(article,labelFor(n)+description,()=>{setStyle(n);modal.close()},current.s.preset===n)
   b.classList.add('swatch')
-  if(styles[n]){
+  if(cinemaInfo.has(n)){let info=document.createElement('small');info.textContent=cinemaInfo.get(n);b.classList.add('cinema');b.append(info)} if(styles[n]){
    const chip=document.createElement('span')
-   chip.style.background='linear-gradient(120deg,'+styles[n].map(([y,r,g,b])=>'rgb('+[r,g,b].map(t=>Math.round(clamp(y*1.45+t*2,0,255))).join(',')+')').join(',')+')'
+   chip.style.background='linear-gradient(120deg,'+styles[n].slice(0,3).map(([y,r,g,b])=>'rgb('+[r,g,b].map(t=>Math.round(clamp(y*1.45+t*2,0,255))).join(',')+')').join(',')+')'
    b.prepend(chip)
   }
  }
+ article.insertAdjacentHTML('beforeend','<h3>Cinema · Série B</h3>');for(const k of cinemaInfo.keys())option(k)
  let list=customNames()
  if(list.length){
   article.insertAdjacentHTML('beforeend','<h3>Meus presets</h3>')
@@ -170,7 +171,7 @@ async function previewReference(choices,n){
   const field=$('presetName');field.value=choices[n].draft||'';field.oninput=()=>choices[n].draft=field.value
   function save(){
    const n=field.value.trim().normalize('NFC')
-   if(!n||n in styles||['Original','Ember','Slate','Off',...Object.keys(styles)].some(key=>key.toLowerCase()===n.toLowerCase())){
+   if(!n||Object.values(names).includes(n)||n in styles||['Original','Ember','Slate','Off',...Object.keys(styles)].some(key=>key.toLowerCase()===n.toLowerCase())){
     $('warning').textContent=n?'Esse nome já está em uso. Escolha outro.':'Dê um nome ao preset.'
     field.focus();return
    }
@@ -189,12 +190,11 @@ function importFiles(){$('files').click()}
 function loadFiles(files){
  let a=Array.from(files).filter(f=>/^image\//.test(f.type)||/\.(jpg|jpeg|png|webp|avif|heic)$/i.test(f.name)).map(f=>item(f,f.name))
  if(!a.length)return notify('Selecione fotos compatíveis.')
- if(typeof photos[0].file==='string')photos=[]
- let start=photos.length;photos=photos.concat(a);openPhoto(start);notify(a.length+' foto(s) adicionada(s) neste dispositivo')
+ projectImport(a)
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. As fotos da sessão saem ao recarregar a página. Exporte antes de fechar.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Em Foco, escolha presets na lista vertical. Use Degradê para escurecer uma região ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Em Foco, escolha presets na lista vertical. Use Degradê para escurecer uma região ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
@@ -203,7 +203,7 @@ $('reset').onclick=()=>{current.s=clean();current.rot=0;openPhoto(index)}
 $('compare').onclick=()=>{before=!before;paint()}
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('zoom').onclick=()=>{if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
+$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
 window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()

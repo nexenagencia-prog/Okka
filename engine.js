@@ -42,7 +42,7 @@ function balance(d,shift){
 }
 function grade(pic,s,ref,ev){
  const {data:d,width:w,height:h}=pic,k=ref?s.mix/100:0
- const gain=2**((s.exposure/50)*.62),cont=2**(s.contrast/95+k*.25)
+ const color=ref?.[3]?.[0]??-.14,gain=2**((s.exposure/50)*.62),cont=2**(s.contrast/95+k*.25)
  const table=new Float32Array(1024)
  for(let j=0;j<256;j++){
  let l=j/255,low=(1-l)**3,high=l**3
@@ -60,7 +60,7 @@ function grade(pic,s,ref,ev){
  let fy=(2*y/h-1)**2
  for(let x=0;x<w;x++){
  let i=(y*w+x)*4,r=d[i],g=d[i+1],b=d[i+2],l=.25*r+.65*g+.1*b,t=(l|0)*4
- let sat=(1+s.sat/100)*(1+k*(s.preset==='1C'?-.53+.3*clamp((r-b)/100):-.14)+s.vib/100*(1-(Math.max(r,g,b)-Math.min(r,g,b))/255))
+ let sat=(1+s.sat/100)*(1+k*(s.preset==='1C'?-.53+.3*clamp((r-b)/100):color)+s.vib/100*(1-(Math.max(r,g,b)-Math.min(r,g,b))/255))
  let v=table[t]+l-(l|0)-s.vignette*clamp((fy+(2*x/w-1)**2-.25)*.58)
  d[i]=v+(r-l)*sat+table[t+1]+s.temp*.6+s.tint*.2
  d[i+1]=v+(g-l)*sat+table[t+2]-s.tint*.48

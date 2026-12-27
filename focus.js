@@ -9,6 +9,7 @@ function reframe(){
  ev=meter(pic.data);edited=null
 }
 function focusMode(on,next='tone'){
+ main.classList.remove("leftOff","rightOff");togglePanels()
  stage.classList.remove('full','zoomed')
  main.classList.toggle('focused',on)
  $('rail').hidden=$('dock').hidden=!on
@@ -34,7 +35,7 @@ function refreshFocus(){
  if(!pic)return
  const mini=pixels(surface(baseCanvas,0,140,current.s.angle)),snap={...current.s},light=ev
  const pending=[]
- for(const n of ['Original','1B','1C',...customNames().reverse()]){
+ for(const n of ['Original','1B','1C',...cinemaInfo.keys(),...customNames().reverse()]){
   const b=button(rail,'',()=>setStyle(n),current.s.preset===n)
   b.setAttribute('aria-pressed',current.s.preset===n)
   const c=document.createElement('canvas');c.width=mini.width;c.height=mini.height
@@ -73,6 +74,7 @@ function options(){
  if(mode==='tone'){
   if(s.preset==='Original')note('Escolha um preset na lista. Segure a foto para comparar.')
   else slider('Intensidade',0,100,1,s.mix,'%',v=>{s.mix=v;controls();change()})
+  if(cinemaInfo.has(s.preset))note(cinemaInfo.get(s.preset))
   button(el,'Ajustes',()=>focusMode(false))
  }else if(mode==='grad'){
   if(!s.gradient)note('Arraste do céu até o horizonte. O início recebe o efeito mais forte.')
@@ -167,4 +169,3 @@ function finishGesture(e){
  gesture=guideLine=null;change();refreshFocus()
 }
 guides.onpointerup=guides.onpointercancel=guides.onlostpointercapture=finishGesture
-openPhoto(0)
