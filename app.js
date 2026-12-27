@@ -35,23 +35,75 @@ function surface(img,rot,max=Infinity,angle=0){
 function pixels(c){return c.getContext('2d').getImageData(0,0,c.width,c.height)}
 const names={'1B':'Ember','1C':'Slate'}
 const labelFor=n=>Object.hasOwn(names,n)?names[n]:n
-let held=null,edited=null
+let held=null,edited=null,split=false,fraction=.5,dragId=null
+const viewport=$('viewport'),divider=$('divider')
+function syncComparison(){
+ stage.classList.toggle('originalOnly',before)
+ $('look').textContent=before?'Antes':labelFor(current.s.preset)
+ $('compare').classList.toggle('on',before)
+ $('compare').setAttribute('aria-pressed',before)
+}
+function placeDivider(){
+ if(!split||!pic)return
+ const w=viewport.clientWidth,h=viewport.clientHeight
+ const [iw,ih]=getComputedStyle(canvas).objectFit==='cover'?[w,h]:dimensions()
+ const x=(w-iw)/2+fraction*iw
+ viewport.style.setProperty('--edge',x+'px')
+ divider.style.left=(w-iw)/2+'px'
+ divider.style.top=(h-ih)/2+'px'
+ divider.style.width=iw+'px'
+ divider.style.height=ih+'px'
+ divider.style.setProperty('--progress',fraction*100+'%')
+ divider.setAttribute('aria-valuenow',Math.round(fraction*100))
+ divider.setAttribute('aria-valuetext',Math.round(fraction*100)+'% original')
+}
+function toggleSplit(on){
+ split=on&&!!pic
+ dragId=held=null;before=false
+ if(split){stage.classList.remove('zoomed');fraction=.5}
+ stage.classList.toggle('split',split)
+ $('splitBtn').setAttribute('aria-pressed',split)
+ $('splitBtn').title=split?'Fechar divisória':'Comparar com divisória'
+ divider.hidden=!split
+ syncComparison();placeDivider()
+}
+$('splitBtn').onclick=()=>toggleSplit(!split)
+new ResizeObserver(placeDivider).observe(viewport)
+function slide(e){
+ if(e.pointerId!==dragId)return
+ const rect=divider.getBoundingClientRect()
+ fraction=clamp((e.clientX-rect.left)/rect.width)
+ placeDivider()
+}
+divider.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ e.preventDefault();dragId=e.pointerId;divider.setPointerCapture(dragId);slide(e)
+}
+divider.onpointermove=slide
+divider.onpointerup=e=>{slide(e);if(e.pointerId===dragId)dragId=null}
+divider.onpointercancel=divider.onlostpointercapture=e=>{if(e.pointerId===dragId)dragId=null}
+divider.onkeydown=e=>{
+ const values={ArrowLeft:fraction-.05,ArrowRight:fraction+.05,Home:0,End:1}
+ if(!Object.hasOwn(values,e.key))return
+ e.preventDefault();e.stopPropagation();fraction=clamp(values[e.key]);placeDivider()
+}
 function release(e){
  if(held===null||(e?.pointerId!=null&&e.pointerId!==held))return
- held=null;before=false;paint()
+ held=null;before=false;syncComparison()
 }
 canvas.title='Mantenha pressionado para ver o original'
-canvas.oncontextmenu=e=>e.preventDefault()
+canvas.oncontextmenu=divider.oncontextmenu=e=>e.preventDefault()
 canvas.onpointerdown=e=>{
- if(!pic||!e.isPrimary||e.button!==0)return
+ if(!pic||split||!e.isPrimary||e.button!==0)return
+ e.preventDefault()
  canvas.setPointerCapture(e.pointerId)
- held=e.pointerId;before=true;paint()
+ held=e.pointerId;before=true;syncComparison()
 }
 for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release)
 window.addEventListener('blur',release)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 async function openPhoto(n){
- held=null;edited=null;gesture=guideLine=null
+ toggleSplit(false);edited=null;gesture=guideLine=null
  index=n;current=photos[n];scheduleSave();let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
  $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
@@ -61,12 +113,12 @@ async function openPhoto(n){
  }catch{$('format').textContent='Formato incompatível';notify('Tente uma foto JPEG, PNG ou WebP.')}
 }
 function paint(){
- $('look').textContent=before?'Antes':labelFor(current.s.preset);$('compare').classList.toggle('on',before)
+ syncComparison()
  cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
  if(!pic)return
  let s=current.s
- if(!before&&!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
- ctx.putImageData(before?originalPixels:edited,0,0);if(!before)film.live(current,canvas);drawGuides()
+ if(!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
+ ctx.putImageData(edited,0,0);film.live(current,canvas);drawGuides()
  })}
 function change(){scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
@@ -291,16 +343,16 @@ function loadFiles(files){
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Em Foco, escolha presets na lista vertical. Use Degradê para escurecer uma região ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Degradê para escurecer uma região ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('auto').onclick=()=>{current.s.auto=!current.s.auto;controls();change()}
 $('reset').onclick=()=>{current.s=clean();current.rot=0;openPhoto(index)}
-$('compare').onclick=()=>{before=!before;paint()}
+$('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
 $('expand').onclick=()=>stage.classList.toggle('full')
-$('zoom').onclick=()=>{if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
+$('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
 $('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
-window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
+window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()

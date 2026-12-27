@@ -2,6 +2,9 @@ let baseCanvas,originalPixels,mode='tone',gesture=null,guideLine=null,railVersio
 const main=document.querySelector('main'),guides=$('guides')
 const focusing=()=>main.classList.contains('focused')
 function setBase(c){
+ baseCanvas?.remove()
+ c.id='sourceFrame';c.setAttribute('aria-hidden','true')
+ canvas.after(c)
  baseCanvas=c;originalPixels=pixels(c);reframe()
 }
 function reframe(){
@@ -9,6 +12,7 @@ function reframe(){
  ev=meter(pic.data);edited=null
 }
 function focusMode(on,next='tone'){
+ toggleSplit(false)
  main.classList.remove("leftOff","rightOff");togglePanels()
  stage.classList.remove('full','zoomed')
  main.classList.toggle('focused',on)
@@ -24,6 +28,7 @@ $('backEdit').onclick=()=>focusMode(false)
 $('newLook').onclick=chooseReference
 $('focusSave').onclick=exportMenu
 for(const key of ['grad','angle','tone'])$(key+'Tool').onclick=()=>{
+ toggleSplit(false)
  mode=key;guideLine=null;gesture=null;before=false;stage.classList.remove('zoomed','full')
  options();paint()
 }
