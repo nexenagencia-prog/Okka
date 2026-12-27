@@ -69,7 +69,7 @@ function paint(){
  ctx.putImageData(before?originalPixels:edited,0,0);if(!before)film.live(current,canvas);drawGuides()
  })}
 function change(){scheduleSave();edited=null;before=held!==null;paint()}
-function setStyle(n){current.s.preset=n;current.s.mix=100;controls();change();refreshFocus()}
+function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
 function controls(){
  renderPresets()
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
@@ -107,7 +107,7 @@ function collection(){
  function page(){$('grid').replaceChildren();$('grid').scrollTop=0;list.slice(start,start+24).forEach(n=>tile($('grid'),n));$('range').textContent=(list.length?start+1:0)+' – '+Math.min(start+24,list.length)+' de '+list.length}
  $('back').onclick=()=>{start=Math.max(0,start-24);page()};$('next').onclick=()=>{if(start+24<list.length)start+=24;page()};$('find').oninput=e=>{list=photos.map((p,i)=>i).filter(i=>photos[i].name.toLowerCase().includes(e.target.value.toLowerCase()));start=0;page()};$('more').onclick=()=>{modal.close();importFiles()};page()
 }
-function customNames(){return Object.keys(styles).filter(n=>!cinemaInfo.has(n)&&!['1B','1C'].includes(n))}
+function customNames(){return Object.keys(styles).filter(n=>!recipes.has(n)&&!cinemaInfo.has(n)&&!['1B','1C'].includes(n))}
 function chooseReference(){
  if(modal.open)modal.append($('ref'))
  else document.body.append($('ref'))
@@ -117,26 +117,103 @@ $('sendRef').onclick=chooseReference
 const presetBox=$('choose').parentElement
 $('choose').setAttribute('aria-controls','quick')
 $('choose').setAttribute('aria-expanded','false')
+let catalog={folders:[],entries:[]}
+try{catalog=JSON.parse(localStorage.getItem('okka.recipes.v1'))||catalog}catch{}
+const recipes=new Map()
+function registerRecipe(entry){
+ recipes.set(entry.id,entry)
+ names[entry.id]=entry.name
+ styles[entry.id]=styles[entry.settings.basePreset]||null
+}
+function commitCatalog(next){
+ try{localStorage.setItem('okka.recipes.v1',JSON.stringify(next))}
+ catch{$('saveError').textContent='Sem espaço disponível para salvar neste navegador.';return false}
+ catalog=next
+ return true
+}
+function settingsFor(n,previous){
+ const recipe=recipes.get(n)
+ if(recipe)return structuredClone(recipe.settings)
+ const next={...previous,preset:n,mix:100}
+ delete next.basePreset
+ return next
+}
+function fillFolders(select,all){
+ select.replaceChildren()
+ if(all)select.add(new Option('Todos os presets','*'))
+ select.add(new Option('Meus presets',''))
+ for(const f of catalog.folders)select.add(new Option(f.name,f.id))
+}
+function folderForm(only=false){
+ show(only?'Nova pasta':'Salvar novo preset',
+  (only?'':'<label for="recipeName">Nome do preset</label><input id="recipeName" maxlength="60" autocomplete="off"><label for="destination">Pasta</label><select id="destination"></select>')+
+  '<div id="folderField"><label for="folderName">Nome da pasta</label><input id="folderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
+ const dest=$('destination'),field=$('folderName')
+ if(dest){
+  fillFolders(dest,false);dest.add(new Option('＋ Nova pasta','+'))
+  dest.value=$('folderFilter').value==='*'?'':$('folderFilter').value
+  dest.onchange=()=>{$('folderField').hidden=dest.value!=='+';if(dest.value==='+')field.focus()}
+  dest.onchange()
+ }
+ const submit=button(article,only?'Criar pasta':'Salvar preset',()=>{
+  const next=structuredClone(catalog)
+  let folder=dest?.value
+  const fail=t=>$('saveError').textContent=t
+  if(only||folder==='+'){
+   const name=field.value.trim().normalize('NFC')
+   if(!name)return fail('Digite o nome da pasta.')
+   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos os presets','meus presets'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
+   folder=crypto.randomUUID();next.folders.push({id:folder,name})
+  }
+  let entry
+  if(!only){
+   const name=$('recipeName').value.trim().normalize('NFC')
+   if(!name)return fail('Digite o nome do preset.')
+   if(['Original','Off',...Object.values(names),...customNames()].some(k=>k.toLowerCase()===name.toLowerCase()))return fail('Esse nome já está em uso.')
+   const id='recipe-'+crypto.randomUUID()
+   const settings=structuredClone(current.s)
+   settings.basePreset=settings.basePreset||settings.preset
+   settings.preset=id
+   entry={name,id,settings,folder}
+   next.entries.push(entry)
+  }
+  if(!commitCatalog(next))return
+  if(entry)registerRecipe(entry)
+  fillFolders($('folderFilter'),true);$('folderFilter').value=folder
+  modal.close()
+  if(entry)setStyle(entry.id)
+  if(!focusing())presets()
+  notify(only?'Pasta criada.':'Preset salvo.')
+ },true)
+ article.onkeydown=null
+ for(const input of article.querySelectorAll('input'))input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit.click()}
+ ;(only?field:$('recipeName')).focus()
+}
+$('saveRecipe').onclick=()=>folderForm()
+$('addFolder').onclick=()=>folderForm(true)
+$('folderFilter').onchange=()=>{renderPresets();$('quick').scrollTop=0}
+function initRecipes(){
+ for(const entry of catalog.entries)registerRecipe(entry)
+ fillFolders($('folderFilter'),true)
+}
 function renderPresets(){
  const host=$('quick'),expanded=presetBox.classList.contains('expanded')
+ const folder=$('folderFilter').value
  const keys=['Original','1B','1C']
- if(expanded)keys.push(...cinemaInfo.keys(),...customNames().reverse())
+ if(expanded){
+  if(folder==='*')keys.push(...cinemaInfo.keys())
+  else keys.length=0
+  if(folder==='*'||!folder)keys.push(...customNames().reverse())
+  keys.push(...catalog.entries.filter(e=>folder==='*'||folder===e.folder).reverse().map(e=>e.id))
+ }
  const signature=JSON.stringify([expanded,keys])
  if(host.dataset.items!==signature){
   host.dataset.items=signature
   host.replaceChildren()
+  if(!keys.length)host.textContent='Pasta vazia. Use “Salvar novo preset”.'
   for(const n of keys){
    const b=button(host,n==='Original'?(expanded?'Original':'Off'):labelFor(n),()=>{setStyle(n);if(expanded&&matchMedia('(max-width:820px)').matches)stage.scrollIntoView({block:'start'})})
-   if(!expanded)continue
-   const chip=document.createElement('span')
-   chip.className='toneChip'
-   if(styles[n])chip.style.background='linear-gradient(120deg,'+styles[n].slice(0,3).map(([y,r,g,b])=>'rgb('+[r,g,b].map(t=>Math.round(clamp(y*1.45+t*2,0,255))).join(',')+')').join(',')+')'
-   b.prepend(chip)
-   const description=cinemaInfo.get(n)||(n==='1B'?'Petróleo e âmbar':n==='1C'?'Urbano frio':'')
-   if(description){
-    const info=document.createElement('small')
-    info.textContent=description;b.append(info)
-   }
+   if(cinemaInfo.has(n))b.title=cinemaInfo.get(n)
   }
  }
  keys.forEach((n,i)=>{
@@ -170,7 +247,7 @@ async function previewReference(choices,n){
  try{
   const image=surface(await decode(file),0,640)
   if(!modal.open||!reading.isConnected)return
-  const bands=profile(pixels(image).data)
+  const bands=colorProfile(pixels(image).data)
   show('Nova referência','<div class="samples"><figure id="source"><figcaption>Referência</figcaption></figure><figure id="result"><figcaption>Prévia na foto</figcaption></figure></div><button id="replaceRef">Trocar referência</button><label for="presetName">Nome do preset</label><input id="presetName" maxlength="24" autocomplete="off" placeholder="Ex. Sunset"><p id="warning" role="alert"></p><p class="note">Apenas o nome e os ajustes de cor ficam salvos neste navegador.</p>')
   if(choices.length>1){
    const panel=document.createElement('div')
@@ -195,7 +272,7 @@ async function previewReference(choices,n){
     $('warning').textContent=n?'Esse nome já está em uso. Escolha outro.':'Dê um nome ao preset.'
     field.focus();return
    }
-   styles[n]=bands
+   styles[n]=bands;$('folderFilter').value='*'
    let message='Preset salvo e aplicado. Acesse no fim da lista de Presets.'
    try{localStorage.setItem('okka',JSON.stringify(Object.fromEntries(customNames().map(k=>[k,styles[k]]))))}
    catch{message='Preset aplicado. O navegador só permitiu salvar nesta sessão.'}

@@ -41,7 +41,8 @@ function balance(d,shift){
  }
 }
 function grade(pic,s,ref,ev){
- const {data:d,width:w,height:h}=pic,k=ref?s.mix/100:0
+ const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves?s.mix/100:0
+ if(ref?.curves)transfer(d,ref.curves,s.mix/100)
  const color=ref?.[3]?.[0]??-.14,gain=2**((s.exposure/50)*.62),cont=2**(s.contrast/95+k*.25)
  const table=new Float32Array(1024)
  for(let j=0;j<256;j++){
@@ -60,7 +61,7 @@ function grade(pic,s,ref,ev){
  let fy=(2*y/h-1)**2
  for(let x=0;x<w;x++){
  let i=(y*w+x)*4,r=d[i],g=d[i+1],b=d[i+2],l=.25*r+.65*g+.1*b,t=(l|0)*4
- let sat=(1+s.sat/100)*(1+k*(s.preset==='1C'?-.53+.3*clamp((r-b)/100):color)+s.vib/100*(1-(Math.max(r,g,b)-Math.min(r,g,b))/255))
+ let sat=(1+s.sat/100)*(1+k*((s.basePreset||s.preset)==="1C"?-.53+.3*clamp((r-b)/100):color)+s.vib/100*(1-(Math.max(r,g,b)-Math.min(r,g,b))/255))
  let v=table[t]+l-(l|0)-s.vignette*clamp((fy+(2*x/w-1)**2-.25)*.58)
  d[i]=v+(r-l)*sat+table[t+1]+s.temp*.6+s.tint*.2
  d[i+1]=v+(g-l)*sat+table[t+2]-s.tint*.48
@@ -97,6 +98,66 @@ function linearMask({data,width,height},{x1,y1,x2,y2,power}){
     const a=data[c]
     data[c]=v<0?a*(1+v):a*(1+v)/(1+v*a/255)
    }
+  }
+ }
+}
+// Match projected color distributions. Build a smooth 17³ lookup table per source.
+const axes=[[1,1,1],[1,-1,0],[1,1,-2],[1,0,0],[0,1,0],[0,0,1],[1,0,-1],[0,1,-1],[2,-1,-1],[-1,2,-1],[1,2,1]]
+const ranks=[.001,.005,.01,.025,.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.65,.7,.75,.8,.85,.9,.95,.975,.99,.995,.999]
+function sampleRGB(d){
+ const rgb=[]
+ for(let i=0;i<d.length;i+=4*Math.max(1,Math.ceil(d.length/32768))){
+  if(d[i+3]>100)rgb.push(d[i],d[i+1],d[i+2])
+ }
+ return rgb
+}
+function quantiles(rgb,[a,b,c]){
+ const z=new Float32Array(rgb.length/3)
+ for(let i=0,j=0;i<rgb.length;i+=3)z[j++]=a*rgb[i]+b*rgb[i+1]+c*rgb[i+2]
+ z.sort()
+ return ranks.map(p=>z[Math.round((z.length-1)*p)])
+}
+function colorProfile(d){
+ const rgb=sampleRGB(d)
+ return {curves:axes.map(axis=>quantiles(rgb,axis).map(Math.round))}
+}
+function transfer(d,curves,mix){
+ const samples=sampleRGB(d)
+ if(samples.length<12||!mix)return
+ const grid=new Float32Array(17**3*3)
+ for(let i=0;i<grid.length;i+=3){
+  const n=i/3
+  grid[i]=(n%17)*16;grid[i+1]=(Math.floor(n/17)%17)*16;grid[i+2]=Math.floor(n/289)*16
+ }
+ for(let pass=0;pass<axes.length;pass++){
+  const axis=axes[pass],[a,b,c]=axis,target=curves[pass],src=quantiles(samples,axis)
+  const norm=a*a+b*b+c*c,scale=pass===0?.84:pass<3?.68:pass<6?.52:.38
+  const lut=new Float32Array(2049)
+  // Bound the slope and shift for photos with a very narrow color range.
+  const bound=(pass===0?90:45)*Math.sqrt(norm)
+  const delta=src.map((x,i)=>clamp(target[i]-x,-bound,bound))
+  for(let j=1;j<delta.length;j++){
+   const width=src[j]-src[j-1]
+   delta[j]=clamp(delta[j],delta[j-1]-.88*width,delta[j-1]+1.6*width)
+  }
+  for(let x=-1024,k=0;x<=1024;x++){
+   while(k<src.length-2&&x>src[k+1])k++
+   const t=clamp((x-src[k])/Math.max(.01,src[k+1]-src[k]))
+   lut[x+1024]=(delta[k]+t*(delta[k+1]-delta[k]))*scale/norm
+  }
+  for(const rgb of [samples,grid])for(let i=0;i<rgb.length;i+=3){
+   const v=lut[clamp(Math.round(a*rgb[i]+b*rgb[i+1]+c*rgb[i+2])+1024,0,2048)]
+   rgb[i]+=a*v;rgb[i+1]+=b*v;rgb[i+2]+=c*v
+  }
+ }
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i],g=d[i+1],b=d[i+2],u=(r&15)/16,v=(g&15)/16,w=(b&15)/16
+  const start=3*((r>>4)+17*(g>>4)+289*(b>>4))
+  for(let j=0;j<3;j++){
+   const p=start+j,q=p+867
+   const lo=(grid[p]*(1-u)+grid[p+3]*u)*(1-v)+(grid[p+51]*(1-u)+grid[p+54]*u)*v
+   const hi=(grid[q]*(1-u)+grid[q+3]*u)*(1-v)+(grid[q+51]*(1-u)+grid[q+54]*u)*v
+   d[i+j]+=mix*(lo*(1-w)+hi*w-d[i+j])
   }
  }
 }

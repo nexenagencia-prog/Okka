@@ -35,14 +35,16 @@ function refreshFocus(){
  if(!pic)return
  const mini=pixels(surface(baseCanvas,0,140,current.s.angle)),snap={...current.s},light=ev
  const pending=[]
- for(const n of ['Original','1B','1C',...cinemaInfo.keys(),...customNames().reverse()]){
+ for(const n of ['Original','1B','1C',...cinemaInfo.keys(),...customNames().reverse(),...Array.from(recipes.keys()).reverse()]){
   const b=button(rail,'',()=>setStyle(n),current.s.preset===n)
   b.setAttribute('aria-pressed',current.s.preset===n)
   const c=document.createElement('canvas');c.width=mini.width;c.height=mini.height
   const label=document.createElement('span');label.textContent=labelFor(n);b.append(c,label)
   pending.push(()=>{
-   const copy=new ImageData(mini.data.slice(),mini.width,mini.height)
-   c.getContext('2d').putImageData(grade(copy,{...snap,preset:n,mix:100},styles[n],light),0,0)
+   const settings=settingsFor(n,snap)
+   const copy=recipes.has(n)?pixels(surface(baseCanvas,0,140,settings.angle)):new ImageData(mini.data.slice(),mini.width,mini.height)
+   c.width=copy.width;c.height=copy.height
+   c.getContext('2d').putImageData(grade(copy,settings,styles[n],light),0,0)
   })
  }
  rail.scrollTop=scroll
@@ -74,7 +76,7 @@ function options(){
  if(mode==='tone'){
   if(s.preset==='Original')note('Escolha um preset na lista. Segure a foto para comparar.')
   else slider('Intensidade',0,100,1,s.mix,'%',v=>{s.mix=v;controls();change()})
-  if(cinemaInfo.has(s.preset))note(cinemaInfo.get(s.preset))
+  button(el,'Salvar novo preset',()=>folderForm())
   button(el,'Ajustes',()=>focusMode(false))
  }else if(mode==='grad'){
   if(!s.gradient)note('Arraste do céu até o horizonte. O início recebe o efeito mais forte.')
