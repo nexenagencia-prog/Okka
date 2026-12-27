@@ -14,3 +14,16 @@ dialog{width:min(580px,94vw);max-height:88dvh;color:white;background:#19191b;bor
 #quick button{padding:10px 8px;font-size:12px}
 #look{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(min-width:821px) and (max-width:1210px){.presets #choose svg{display:none}#quick button{padding:10px 6px}}
+#sendRef{flex:none;color:#ffae80;background:none;padding:4px;margin:-6px 0;font-size:13px;align-self:center}
+#sendRef svg{width:16px;height:16px}
+.samples{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.samples figure{margin:0;min-width:0;text-align:center;color:#cacacc;font-size:13px}
+.samples canvas{display:block;width:100%;height:clamp(115px,30dvh,320px);object-fit:contain;background:#101011;border-radius:14px;margin-bottom:9px}
+#presetName{box-sizing:border-box;width:100%;font-size:16px}
+#replaceRef{padding:8px 14px;justify-self:center;font-size:13px}
+#warning{color:#ffa074}#warning:empty{display:none}
+.note{font-size:12px;color:#bbb}
+article h3{font-size:14px;font-weight:500;color:#bbb;margin:7px 0 0}
+.swatch{justify-content:flex-start;overflow-wrap:anywhere;text-align:left}
+.swatch span{width:32px;height:28px;flex:none;border-radius:8px}
+@media(max-height:790px) and (min-width:821px){#edit{gap:8px}#sliders{gap:5px}}

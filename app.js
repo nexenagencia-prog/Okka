@@ -104,18 +104,71 @@ function collection(){
  function page(){$('grid').replaceChildren();$('grid').scrollTop=0;list.slice(start,start+24).forEach(n=>tile($('grid'),n));$('range').textContent=(list.length?start+1:0)+' – '+Math.min(start+24,list.length)+' de '+list.length}
  $('back').onclick=()=>{start=Math.max(0,start-24);page()};$('next').onclick=()=>{if(start+24<list.length)start+=24;page()};$('find').oninput=e=>{list=photos.map((p,i)=>i).filter(i=>photos[i].name.toLowerCase().includes(e.target.value.toLowerCase()));start=0;page()};$('more').onclick=()=>{modal.close();importFiles()};page()
 }
+function customNames(){return Object.keys(styles).filter(n=>!['1B','1C'].includes(n))}
+function chooseReference(){
+ if(modal.open)modal.append($('ref'))
+ else document.body.append($('ref'))
+ $('ref').click()
+}
+$('sendRef').onclick=chooseReference
 function presets(){
- show('Presets','<p>Escolha a cor e ajuste a intensidade na aba Detalhe.</p>')
- for(let n of ['Original',...Object.keys(styles)])button(article,labelFor(n)+({'1B':'  ·  1B  ·  Petróleo e âmbar','1C':'  ·  1C  ·  Urbano frio'}[n]||''),()=>{setStyle(n);modal.close()},current.s.preset===n)
- button(article,'＋ Criar a partir de uma referência',()=>$('ref').click())
+ show('Presets')
+ button(article,'＋ Enviar referência',chooseReference,true)
+ function option(n,description=''){
+  let b=button(article,labelFor(n)+description,()=>{setStyle(n);modal.close()},current.s.preset===n)
+  b.classList.add('swatch')
+  if(styles[n]){
+   const chip=document.createElement('span')
+   chip.style.background='linear-gradient(120deg,'+styles[n].map(([y,r,g,b])=>'rgb('+[r,g,b].map(t=>Math.round(clamp(y*1.45+t*2,0,255))).join(',')+')').join(',')+')'
+   b.prepend(chip)
+  }
+ }
+ let list=customNames()
+ if(list.length){
+  article.insertAdjacentHTML('beforeend','<h3>Meus presets</h3>')
+  list.reverse().forEach(n=>option(n))
+ }
+ article.insertAdjacentHTML('beforeend','<h3>Okka</h3>')
+ option('Original');option('1B','  ·  1B  ·  Petróleo e âmbar');option('1C','  ·  1C  ·  Urbano frio')
+ modal.scrollTop=0
 }
 $('ref').onchange=async e=>{
- let f=e.target.files[0];if(!f)return;e.target.value=''
- try{let bands=profile(pixels(surface(await decode(f),0,180)).data)
- show('Novo preset','<p>Salvo neste navegador. Só os valores de cor serão guardados.</p><input id="name" maxlength="24" placeholder="Nome do preset"><p id="error"></p>')
- button(article,'Salvar e aplicar',()=>{let n=$('name').value.trim();if(!n||n in styles||['ember','slate','original'].includes(n.toLowerCase()))return $('error').textContent='Escolha outro nome.'
- styles[n]=bands;try{localStorage.okka=JSON.stringify(Object.fromEntries(Object.entries(styles).filter(([key])=>!["1B","1C"].includes(key))))}catch{notify('Disponível apenas nesta sessão')};setStyle(n);modal.close()})
- }catch{show('Referência inválida','<p>Use JPEG, PNG ou WebP.</p>')}}
+ const file=e.target.files[0];if(!file)return
+ e.target.value=''
+ show('Nova referência','<p id="reading">Analisando as cores no dispositivo…</p>')
+ const reading=$('reading')
+ try{
+  const image=surface(await decode(file),0,640)
+  if(!modal.open||!reading.isConnected)return
+  const bands=profile(pixels(image).data)
+  show('Nova referência','<div class="samples"><figure id="source"><figcaption>Referência</figcaption></figure><figure id="result"><figcaption>Prévia na foto</figcaption></figure></div><button id="replaceRef">Trocar referência</button><label for="presetName">Nome do preset</label><input id="presetName" maxlength="24" autocomplete="off" placeholder="Ex. Sunset"><p id="warning" role="alert"></p><p class="note">Apenas o nome e os ajustes de cor ficam salvos neste navegador.</p>')
+  $('source').prepend(image)
+  if(pic){
+   const preview=document.createElement('canvas')
+   preview.width=pic.width;preview.height=pic.height
+   const snapshot=new ImageData(pic.data.slice(),pic.width,pic.height)
+   preview.getContext('2d').putImageData(grade(snapshot,{...current.s,preset:'',mix:100},bands,ev),0,0)
+   $('result').prepend(preview)
+  }else $('result').textContent='Importe uma foto para testar o preset depois.'
+  $('replaceRef').onclick=chooseReference
+  const field=$('presetName')
+  function save(){
+   const n=field.value.trim().normalize('NFC')
+   if(!n||n in styles||['Original','Ember','Slate','Off',...Object.keys(styles)].some(key=>key.toLowerCase()===n.toLowerCase())){
+    $('warning').textContent=n?'Esse nome já está em uso. Escolha outro.':'Dê um nome ao preset.'
+    field.focus();return
+   }
+   styles[n]=bands
+   let message='Preset salvo e aplicado. Acesse em Presets → Meus presets.'
+   try{localStorage.setItem('okka',JSON.stringify(Object.fromEntries(customNames().map(k=>[k,styles[k]]))))}
+   catch{message='Preset aplicado. O navegador só permitiu salvar nesta sessão.'}
+   setStyle(n);modal.close();notify(message)
+  }
+  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)save()}
+  button(article,'Adicionar como preset',save,true)
+  modal.scrollTop=0
+ }catch{show('Referência inválida','<p>Escolha uma fotografia JPEG, PNG ou WebP.</p>');button(article,'Escolher outra foto',chooseReference)}
+}
 function importFiles(){$('files').click()}
 function loadFiles(files){
  let a=Array.from(files).filter(f=>/^image\//.test(f.type)||/\.(jpg|jpeg|png|webp|avif|heic)$/i.test(f.name)).map(f=>item(f,f.name))
