@@ -43,6 +43,7 @@ function balance(d,shift){
 function grade(pic,s,ref,ev){
  const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves&&!ref.look?s.mix/100:0
  if(s.spots)for(const spot of s.spots)repairSpot(d,w,h,spot)
+ const preserved=s.protect?d.slice():null
  const amount=s.skin?.[s.skin.level]
  if(amount)softenSkin(d,w,h,amount/100)
  if(ref?.look && s.mix>0){
@@ -93,6 +94,7 @@ function grade(pic,s,ref,ev){
  if(s.radial)localAdjust(pic,s.radial)
  if(s.brush)localAdjust(pic,s.brush)
  if(s.glare)reduceGlare(pic)
+ if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
@@ -373,5 +375,30 @@ function detailBand(d,w,h,r,strength,haze=false){
   const delta=strength*diff/(1+Math.abs(diff)/limit)*clamp(Math.min(l,255-l)/40)
   const air=haze?strength*clamp(Math.min(base[i],base[i+1],base[i+2])/230)*.52:0
   for(let c=0;c<3;c++)d[i+c]+=delta+air*(d[i+c]-224)
+ }
+}
+
+function finishPortrait({data:d,width:w,height:h},s,src){
+ const o=s.portrait||{},size=Math.min(w,h)
+ const fine=o.even||o.noise?blurRGB(d,w,h,Math.max(1,Math.round(size*.002))):null
+ const low=o.even?blurRGB(d,w,h,Math.max(2,Math.round(size*.011))):null
+ const raw=src||d
+ for(let i=0;i<d.length;i+=4){
+ const r=raw[i],g=raw[i+1],b=raw[i+2],x=(i/4%w)/w,y=Math.floor(i/4/w)/h
+ const skin=clamp((r-g-2)/16)*clamp((g-b+9)/16)*clamp((104-r+g)/35)*clamp((g-12)/30)
+ const sky=clamp((b-r)/45)*clamp((b-g+10)/28)*clamp((.8-y)*4)
+ const l=.25*d[i]+.65*d[i+1]+.1*d[i+2],base=.25*r+.65*g+.1*b
+ let shift=((o.sky||0)*sky+(o.face||0)*skin+(o.direction||0)*(.5-x)+(o.shine||0)*-skin*clamp((l-150)/80))*.55
+ for(const z of s.zones||[]){
+ const weight=clamp((1-((x-z.x)/z.rx)**2-((y-z.y)/z.ry)**2)*2)
+ shift+=weight*z.power*.65
+ }
+ for(let j=i;j<i+3;j++){
+ let v=d[j]
+ if(src)v+=skin*.7*((src[j]-base)-(v-l))
+ if(low){const delta=low[j]-fine[j];v+=skin*o.even*.008*delta/(1+(delta/22)**2)}
+ if(o.noise){const delta=fine[j]-d[j];v+=o.noise*.01*delta/(1+(delta/13)**2)}
+ d[j]=v+shift*clamp(Math.min(l,255-l)/32)
+ }
  }
 }

@@ -111,7 +111,7 @@ async function openPhoto(n){
  $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
  try{let img=await decode(p.file);if(seq!==id){img.close?.();return}
  $('format').textContent=(p.rot%2?img.height+' × '+img.width:img.width+' × '+img.height)
- let c=surface(img,p.rot,1440);canvas.width=c.width;canvas.height=c.height;fitFrame();setBase(c);paint();refreshFocus()
+ let c=cropped(surface(img,p.rot,1440),p.s.crop);canvas.width=c.width;canvas.height=c.height;fitFrame();setBase(c);paint();refreshFocus()
  }catch{$('format').textContent='Formato incompatível';notify('Tente uma foto JPEG, PNG ou WebP.')}
 }
 function paint(){
@@ -120,10 +120,10 @@ function paint(){
  if(!pic)return
  let s=current.s
  if(!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
- ctx.putImageData(edited,0,0);film.live(current,canvas);liveTile();drawGuides()
+ ctx.putImageData(edited,0,0);drawHistogram(edited);film.live(current,canvas);liveTile();drawGuides()
  })}
 function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
-function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
+function setStyle(n){current.s={...settingsFor(n,current.s),crop:current.s.crop};if(pic)reframe();controls();change();refreshFocus()}
 function skinControls(s){
  const box=document.createElement('div'),title=document.createElement('strong'),row=document.createElement('div')
  box.id='skinPanel';title.textContent='Tratamento de pele';row.className='row'
@@ -228,7 +228,7 @@ function loadTile(b){
  img.draggable=false
  img.onload=()=>{
   if(!img.isConnected||!nearby.has(b))return
-  const c=surface(img,p.rot,320,p.s.angle)
+  const c=framed(img,p,320)
   const data=pixels(c)
   c.getContext('2d').putImageData(grade(data,p.s,styles[p.s.preset],meter(data.data)),0,0)
   b.replaceChildren(c)
@@ -472,7 +472,7 @@ async function previewReference(choices,n){
  try{
   const image=surface(await decode(file),0,640)
   if(!modal.open||!reading.isConnected)return
-  const bands=colorProfile(pixels(image).data)
+  let bands=colorProfile(pixels(image).data)
   show('Nova referência','<div class="samples"><figure id="source"><figcaption>Referência</figcaption></figure><figure id="result"><figcaption>Prévia na foto</figcaption></figure></div><button id="replaceRef">Trocar referência</button><label for="presetName">Nome do preset</label><input id="presetName" maxlength="24" autocomplete="off" placeholder="Ex. Sunset"><p id="warning" role="alert"></p><p class="note">Apenas o nome e os ajustes de cor ficam salvos neste navegador.</p>')
   if(choices.length>1){
    const panel=document.createElement('div')
@@ -482,6 +482,18 @@ async function previewReference(choices,n){
    refStrip.select(choices,n)
   }
   $('source').prepend(image)
+  if(choices.length>1)button(article,'Combinar referências ('+Math.min(choices.length,5)+')',async e=>{
+   const btn=e.currentTarget;btn.disabled=true
+   try{
+    const list=[]
+    for(const entry of choices.slice(0,5))list.push(colorProfile(pixels(surface(await decode(entry.file),0,480)).data).curves)
+    if(!btn.isConnected)return
+    bands.curves=list[0].map((row,i)=>row.map((_,j)=>list.reduce((a,x)=>a+x[i][j],0)/list.length))
+    const out=$('result').querySelector('canvas')
+    if(out&&pic)out.getContext('2d').putImageData(grade(new ImageData(pic.data.slice(),pic.width,pic.height),{...current.s,mix:100},bands,ev),0,0)
+    btn.textContent='Referências combinadas em partes iguais'
+   }catch{btn.disabled=false;btn.textContent='Falha na leitura. Tentar novamente'}
+  })
   if(pic){
    const preview=document.createElement('canvas')
    preview.width=pic.width;preview.height=pic.height
@@ -516,11 +528,16 @@ function loadFiles(files){
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. Remover reflexos atenua brilhos localizados automaticamente. Áreas totalmente brancas não contêm detalhes recuperáveis. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('NEO1','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. Remover reflexos atenua brilhos localizados automaticamente. Áreas totalmente brancas não contêm detalhes recuperáveis. A exposição automática é calculada por foto. Aplicar em todas as fotografias adapta a luz e a cor à foto atual. Use a seta de desfazer para reverter o lote.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(turns=1){
  if(typeof turns!=='number')turns=1
  resetHistory.delete(current.s)
  for(let i=0;i<turns;i++)for(const pt of current.s.spots||[])[pt.x,pt.y]=[1-pt.y,pt.x]
+ for(let i=0;i<turns;i++){
+ const c=current.s.crop
+ if(c){[c.x,c.y]=[1-c.y,c.x];if(c.r)c.r=1/c.r;[c.flip,c.vertical]=[c.vertical,c.flip];[c.pitch,c.yaw]=[c.yaw,-c.pitch]}
+ for(const z of current.s.zones||[])[z.x,z.y,z.rx,z.ry]=[1-z.y,z.x,z.ry,z.rx]
+ }
  current.rot=(current.rot+turns)%4
  openPhoto(index)
 }
@@ -566,7 +583,6 @@ $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncCompari
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('rotatePhoto').onclick=rotate
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush,spots:p.s.spots});controls();scheduleSave();syncFilm(true);for(const b of nearby)loadTile(b);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
 window.onkeydown=e=>{if(modal.open)return
  if(e.key==='Escape'&&!palette.hidden){showPalette(false);$('bgToggle').focus();return}

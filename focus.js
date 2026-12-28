@@ -69,7 +69,7 @@ function options(){
  for(const key of ['grad','angle','tone'])$(key+'Tool').classList.toggle('on',mode===key)
  const el=$('options');el.replaceChildren()
  if(!pic){
-  if(mode==='grad'||mode==='heal'||mode==='skin')button(el,'Voltar aos ajustes',()=>focusMode(false),true)
+  button(el,'Voltar aos ajustes',()=>focusMode(false),true)
   return
  }
  function slider(title,min,max,step,value,suffix,fn){
@@ -92,7 +92,7 @@ function options(){
   else slider('Intensidade',0,100,1,s.mix,'%',v=>{s.mix=v;controls();change()})
   button(el,'Salvar novo preset',()=>folderForm())
   button(el,$('resetLabel').textContent,resetPhoto).id='focusReset'
-  button(el,'Ajustes',()=>focusMode(false))
+  button(el,'Voltar aos ajustes',()=>focusMode(false))
  }else if(mode==='heal'){
   slider('Raio do retoque',.3,6,.1,spotSize,'%',v=>{spotSize=v})
   if(s.spots?.length)button(el,'Desfazer ponto',()=>{s.spots.pop();if(!s.spots.length)delete s.spots;change();options()})

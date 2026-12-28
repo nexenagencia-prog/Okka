@@ -114,6 +114,7 @@ function flush(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer)flush()})
 window.addEventListener('pagehide',()=>{if(saveTimer)flush()})
 function activate(p,list,n){
+ if(typeof resetStudio==="function")resetStudio()
  project={id:p.id,name:p.name};photos=list
  $('projects').textContent=p.name;$('projects').title=p.name+' · Projetos'
  try{localStorage.okkaLast=p.id}catch{}

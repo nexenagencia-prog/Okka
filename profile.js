@@ -1,6 +1,6 @@
 (()=>{
  const key='okka.profile.v1', mark=$('mark'), brand=mark.querySelector('svg').cloneNode(true)
- let user={name:'Okka',image:'',fit:'cover'}
+ let user={name:'Meu estúdio',image:'',fit:'cover'}
  try{
   const stored=JSON.parse(localStorage.getItem(key))
   if(stored?.name && typeof stored.name==='string'){
@@ -18,7 +18,7 @@
  function paintProfile(){
   $('studio').textContent=user.name
   $('identity').title=user.name+' · Editar perfil'
-  $('identity').classList.toggle('custom',user.name!=='Okka')
+  $('identity').classList.toggle('custom',user.name!=='Meu estúdio')
   avatar(mark,user);avatar($('mobileAvatar'),user)
  }
  function editProfile(){

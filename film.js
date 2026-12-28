@@ -42,7 +42,7 @@ function filmstrip(host,open){
      const src=cache.get(p)||p.file
      const img=await decode(typeof src==='string'&&src.startsWith('data:')?await (await fetch(src)).blob():src)
      if(!b.isConnected||b.live){img.close?.();continue}
-     const c=surface(img,p.rot,150,p.s.angle)
+     const c=framed(img,p,150)
      const data=pixels(c)
      c.getContext('2d').putImageData(grade(data,p.s,styles[p.s.preset],meter(data.data)),0,0)
      b.replaceChildren(c)

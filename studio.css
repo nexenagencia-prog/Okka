@@ -1,0 +1,22 @@
+#suite{display:grid;gap:7px;margin:10px 0;flex:none}
+#suite div{display:flex;gap:5px}
+#suite button,#modal .lab button{border:1px solid #ffffff19;background:#ffffff09;border-radius:10px;min-height:35px;padding:6px 10px;font-size:13px;flex:auto;color:#eee}
+#suite #apply,#modal .lab button.on{display:flex;justify-content:center;background:linear-gradient(115deg,#434c90,#665095);color:white;height:auto;min-height:39px}
+#suite button:disabled{opacity:.34}
+#hist{width:100%;height:44px;background:#0002;border-radius:7px}
+#viewport,#preview{border-radius:6px}
+#modal .lab{display:grid;gap:12px;padding-bottom:10px}
+#modal .lab label{display:flex;align-items:center;gap:10px;font-size:13px;justify-content:space-between}
+#modal .lab input[type=checkbox]{width:18px;height:18px;accent-color:#9082ee}
+#modal .lab input[type=range]{width:52%;accent-color:#9082ee}
+.lab canvas{max-width:100%;max-height:34vh;margin:auto;touch-action:none;cursor:move}
+.lab progress,.lab select,.lab input[type=text]{width:100%;accent-color:#9782ff}
+.lab .pair2{display:flex;gap:8px}
+.lab summary{cursor:pointer;padding:10px 0}
+.lab details[open]{display:grid;gap:9px}
+#backEdit{min-width:36px}
+body #toast{color:#16161a;background:#f7f7fa;bottom:80px}
+#identity #mobileAvatar:not(:has(img)){display:none}
+.lightUI #suite button:not(#apply){color:#24242b;background:#0001}
+#modal .lab input[type=number]{min-width:0;width:46%}
+#modal .lab small{line-height:1.5;color:#bcbcc3}

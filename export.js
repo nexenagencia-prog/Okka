@@ -13,9 +13,13 @@ function archive(){
  },finish(){let count=entries.length/4;return new Blob([...parts,...entries,pack([0x06054b50,4],[0,4],[count,2],[count,2],[entries.reduce((s,e)=>s+e.length,0),4],[bytes,4],[0,2])],{type:'application/zip'})}}
 }
 async function render(p,worker,{kind='extreme',square=false,logo=null}={}){
- const img=await decode(p.file),max=outputSizes[kind][1]
+ const img=await decode(p.file),max=p.s.crop?Infinity:outputSizes[kind][1]
  const short=Math.min(img.width,img.height),long=Math.max(img.width,img.height)
- let c=surface(img,p.rot,square?max*long/short:max,p.s.angle)
+ let c=framed(img,p,square?max*long/short:max)
+ if(p.s.crop&&kind!=='enlarge'){
+ const limit=outputSizes[kind][1]
+ c=surface(c,0,square?limit*Math.max(c.width,c.height)/Math.min(c.width,c.height):limit)
+ }
  try{let pic=pixels(c),ev=meter(pic.data),ref=styles[p.s.preset]
  let result=await new Promise((resolve,reject)=>{worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage({pic,s:p.s,ref,ev},[pic.data.buffer])})
  let g=c.getContext('2d');g.putImageData(result,0,0);g.globalCompositeOperation='destination-over';g.fillStyle='white';g.fillRect(0,0,c.width,c.height)
@@ -24,6 +28,12 @@ async function render(p,worker,{kind='extreme',square=false,logo=null}={}){
   const edge=Math.min(c.width,c.height)
   out=document.createElement('canvas');out.width=out.height=edge
   out.getContext('2d').drawImage(c,-Math.floor((c.width-edge)/2),-Math.floor((c.height-edge)/2))
+ }
+ if(kind==='enlarge'){
+  const [w,h]=outputDimensions(out.width,out.height,kind,false)
+  const scaled=document.createElement('canvas');scaled.width=w;scaled.height=h
+  const g=scaled.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(out,0,0,w,h)
+  out=scaled
  }
  if(logo)stampLogo(out,logo)
  return await new Promise((ok,no)=>out.toBlob(b=>b?ok(b):no(Error()),'image/jpeg',outputSizes[kind][2]))
@@ -34,11 +44,12 @@ const outputSizes={
  low:['Baixa · 1280 px',1280,.76],
  high:['Alta · 2560 px',2560,.93],
  extreme:['Extrema · Original',Infinity,1],
- uhd:['4K · 3840 px',3840,.98]
+ uhd:['4K · 3840 px',3840,.98],
+ enlarge:['Ampliar até 2× · limite 6000 px',6000,.98]
 }
 function outputDimensions(w,h,kind,square){
  const size=square?Math.min(w,h):Math.max(w,h)
- const scale=Math.min(1,outputSizes[kind][1]/size)
+ const scale=Math.min(kind==='enlarge'?2:1,outputSizes[kind][1]/size)
  return square?[Math.round(size*scale),Math.round(size*scale)]:[w,h].map(x=>Math.max(1,Math.round(scale*x)))
 }
 function folderSafe(t){
@@ -59,8 +70,8 @@ function exportMenu(){
  const native=typeof window.showDirectoryPicker==='function'
  show('Exportar','<div id="exportForm"><label>Fotos<select id="scope"><option value="one">Foto atual</option><option value="all">Coleção inteira ('+photos.length+')</option></select></label><div class="pair"><label>Qualidade<select id="quality"></select></label><label>Formato<select id="shape"><option value="keep">Proporção original</option><option value="square">Quadrado 1:1</option></select></label></div><p class="exportHint" id="sizeHint"></p><label>Salvar em<select id="target"></select></label><label id="folderRow">Nome da pasta<input id="exportFolder" maxlength="64" autocomplete="off"></label><p class="exportHint" id="destHint"></p><p id="exportError" role="alert"></p></div>')
  const form=$('exportForm'),q=$('quality'),dest=$('target'),field=$('exportFolder')
- const [w,h]=$('format').textContent.split(' × ').map(Number)
- field.value=folderSafe(project?.name||'Okka')
+ const [,,w,h]=bounds(...$("format").textContent.split(" × ").map(Number),current.s.crop)
+ field.value=folderSafe(project?.name||'NEO1')
  for(const [k,[title]] of Object.entries(outputSizes))q.add(new Option(title,k))
  q.value='extreme'
  if(native)dest.add(new Option('Nova pasta no dispositivo','dir'))
