@@ -48,3 +48,10 @@
 #rt .inspect button{padding-inline:6px;font-size:12px}
 #rt .type{max-height:176px;overflow:auto;scrollbar-width:thin}
 @media(max-width:760px){#rt .beauty{margin-bottom:6px}#rt .body{grid-template-rows:1fr min(42dvh,350px)}}
+
+#rt .rtOriginal{pointer-events:none}
+#rt .rtOriginal[hidden],#rt .rtDivider[hidden]{display:none}
+#rt .rtDivider{position:absolute;width:44px;transform:translateX(-50%);cursor:ew-resize;touch-action:none;user-select:none;outline:none}
+#rt .rtDivider:before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:white;box-shadow:0 0 3px #0009}
+#rt .rtDivider:after{content:"‹  ›";white-space:pre;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;background:#191919d9;color:white;border:1px solid #fffe;text-align:center;width:34px;font:18px/34px Arial;box-shadow:0 1px 7px #0006}
+#rt .rtDivider:focus-visible:after{outline:2px solid white;outline-offset:3px}
