@@ -83,6 +83,7 @@ function options(){
   if(s.preset==='Original')note('Escolha um preset na lista. Segure a foto para comparar.')
   else slider('Intensidade',0,100,1,s.mix,'%',v=>{s.mix=v;controls();change()})
   button(el,'Salvar novo preset',()=>folderForm())
+  button(el,$('resetLabel').textContent,resetPhoto).id='focusReset'
   button(el,'Ajustes',()=>focusMode(false))
  }else if(mode==='grad'){
   const select=document.createElement('select')

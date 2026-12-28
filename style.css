@@ -233,3 +233,6 @@ footer #add,footer #save{height:46px;flex:1;min-width:0;padding:0 5px;font-size:
  #photoInfo #pills{gap:4px;flex-wrap:wrap}
  #photoInfo #pills span,#photoInfo .row{font-size:11px}
 }
+
+#reset{width:auto;height:40px;padding:0 12px;border-radius:12px;font-size:13px;gap:6px;background:#242426;color:#efeff1;white-space:nowrap}
+#reset svg{width:16px;height:16px}

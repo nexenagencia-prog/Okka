@@ -120,10 +120,10 @@ function paint(){
  if(!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
  ctx.putImageData(edited,0,0);film.live(current,canvas);drawGuides()
  })}
-function change(){scheduleSave();edited=null;before=held!==null;paint()}
+function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
 function controls(){
- renderPresets()
+ updateReset();renderPresets()
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
  $('tabs').replaceChildren();Object.keys(groups).forEach(n=>button($('tabs'),n,()=>{tab=n;controls()},tab===n))
  $('sliders').replaceChildren()
@@ -346,11 +346,39 @@ function loadFiles(files){
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
 function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
-function rotate(){current.rot=(current.rot+1)%4;openPhoto(index)}
+function rotate(){resetHistory.delete(current.s);current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('auto').onclick=()=>{current.s.auto=!current.s.auto;controls();change()}
-$('reset').onclick=()=>{current.s=clean();current.rot=0;openPhoto(index)}
+// Only pristine settings created by a reset can undo it. Never persist history.
+const resetHistory=new WeakMap()
+function updateReset(){
+ const undo=resetHistory.has(current.s)
+ const label=undo?'Desfazer':'Redefinir foto'
+ $('resetLabel').textContent=label
+ $('reset').title=undo?'Recuperar a edição anterior':'Restaurar apenas a foto atual'
+ const focusReset=$('focusReset')
+ if(focusReset)focusReset.textContent=label
+}
+function resetPhoto(){
+ const previous=resetHistory.get(current.s)
+ if(previous){
+  current.s=previous.s
+  current.rot=previous.rot
+ }else{
+  const original=clean()
+  if(!current.rot&&JSON.stringify(current.s)===JSON.stringify(original)){
+   notify('Esta foto já está sem ajustes.')
+   return
+  }
+  resetHistory.set(original,{s:structuredClone(current.s),rot:current.rot})
+  current.s=original
+  current.rot=0
+ }
+ openPhoto(index)
+ if(matchMedia('(max-width:820px)').matches&&!focusing())stage.scrollIntoView({block:'start'})
+}
+$('reset').onclick=resetPhoto
 $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
