@@ -33,17 +33,18 @@ function fitFrame(){
  stage.classList.toggle('tinyFrame',width<290)
 }
 new ResizeObserver(fitFrame).observe(mat)
-let layoutBefore=[]
+let layoutBefore=[],returnToFull=false
 function wideEdit(on){
  if(on===main.classList.contains('wide'))return
  if(on){
+  returnToFull=stage.classList.contains('full')
   layoutBefore=['leftOff','rightOff'].filter(k=>main.classList.contains(k))
   if(focusing())focusMode(false)
  }
  stage.classList.remove('full','zoomed')
  main.classList.remove('leftOff','rightOff')
  main.classList.toggle('wide',on)
- if(!on)main.classList.add(...layoutBefore)
+ if(!on){main.classList.add(...layoutBefore);stage.classList.toggle('full',returnToFull)}
  wideBtn.setAttribute('aria-pressed',on)
  wideBtn.title=on?'Voltar ao estúdio':'Editar em tela grande com Ajustes e Presets'
  wideBtn.setAttribute('aria-label',wideBtn.title)

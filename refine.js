@@ -14,7 +14,6 @@ const studioReturn=makeReturn(stage,()=>{
  else if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed')
  else if(focusing())focusMode(false)
  else if(main.classList.contains('wide'))wideEdit(false)
- else if(!$('photoInfo').hidden)$('infoEye').click()
  else leavePanel()
 })
 function leavePanel(){
@@ -28,7 +27,7 @@ const panelReturn=makeReturn($('edit').firstElementChild,leavePanel)
 function updateReturns(){
  const secondary=tab!=='Luz'||presetBox.classList.contains('expanded')||!!$('sliders').querySelector('details[open]')
  panelReturn.hidden=!secondary
- studioReturn.hidden=!(secondary||split||focusing()||main.classList.contains('wide')||stage.matches('.full,.zoomed')||!$('photoInfo').hidden)
+ studioReturn.hidden=!(secondary||split||focusing()||main.classList.contains('wide')||stage.matches('.full,.zoomed'))
 }
 const watchNav=new MutationObserver(updateReturns)
 for(const el of [main,stage,presetBox,$('photoInfo'),$('divider')])watchNav.observe(el,{attributes:true,attributeFilter:['class','hidden']})

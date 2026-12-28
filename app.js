@@ -95,16 +95,49 @@ function release(e){
 }
 canvas.title='Mantenha pressionado para ver o original'
 canvas.oncontextmenu=divider.oncontextmenu=e=>e.preventDefault()
+let photoDrag=null
+function expandedView(){
+ return stage.classList.contains('full')||main.matches('.wide,.focused')
+}
+function cancelPhotoDrag(){
+ clearTimeout(photoDrag?.timer)
+ photoDrag=null
+ release()
+}
 canvas.onpointerdown=e=>{
- if(!pic||split||!e.isPrimary||e.button!==0)return
+ if(!e.isPrimary){cancelPhotoDrag();return}
+ if(!pic||split||e.button!==0)return
  e.preventDefault()
  canvas.setPointerCapture(e.pointerId)
- held=e.pointerId;before=true;syncComparison()
+ if(expandedView()&&photos.length>1&&!stage.matches('.zoomed,.drawing')){
+  const drag=photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,photo:current}
+  drag.timer=setTimeout(()=>{
+   if(photoDrag!==drag||current!==drag.photo)return
+   held=drag.id;before=true;syncComparison()
+  },280)
+ }else{held=e.pointerId;before=true;syncComparison()}
 }
-for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,release)
-window.addEventListener('blur',release)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
+canvas.onpointermove=e=>{
+ const d=photoDrag
+ if(d?.id!==e.pointerId)return
+ if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>9)clearTimeout(d.timer)
+}
+function finishPhotoDrag(e){
+ const d=photoDrag
+ if(!d){release(e);return}
+ if(d.id!==e.pointerId)return
+ const dx=e.clientX-d.x,dy=e.clientY-d.y
+ const navigate=e.type==='pointerup'&&held===null&&d.photo===current&&expandedView()
+  &&!split&&!stage.matches('.zoomed,.drawing')&&Math.abs(dx)>Math.min(72,canvas.clientWidth*.18)
+  &&Math.abs(dx)>Math.abs(dy)*1.6
+ cancelPhotoDrag()
+ if(navigate)openPhoto((index+(dx<0?1:-1)+photos.length)%photos.length)
+}
+for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,finishPhotoDrag)
+window.addEventListener('blur',cancelPhotoDrag)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPhotoDrag()})
 async function openPhoto(n){
+ cancelPhotoDrag()
  toggleSplit(false);edited=null;gesture=guideLine=null
  index=n;current=photos[n];scheduleSave();let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
@@ -442,7 +475,7 @@ function renderPresets(){
   host.replaceChildren()
   if(!keys.length)host.textContent='Pasta vazia. Use “Salvar novo preset”.'
   for(const n of keys){
-   const b=button(host,n==='Original'?(expanded?'Original':'Off'):labelFor(n),()=>{setStyle(n);if(expanded&&matchMedia('(max-width:820px)').matches)stage.scrollIntoView({block:'start'})})
+   const b=button(host,n==='Original'?(expanded?'Original':'Off'):labelFor(n),()=>{setStyle(n);if(expanded&&matchMedia('(max-width:820px)').matches&&!expandedView())stage.scrollIntoView({block:'start'})})
    if(cinemaInfo.has(n))b.title=cinemaInfo.get(n)
   }
  }
@@ -461,7 +494,7 @@ function presets(e){
   $('edit').scrollTop=0
   const host=$('quick'),selected=host.querySelector('.on')
   host.scrollTop=selected?selected.offsetTop-host.clientHeight/3:0
-  if(matchMedia('(max-width:820px)').matches)stage.scrollIntoView({block:'start'})
+  if(matchMedia('(max-width:820px)').matches&&!expandedView())stage.scrollIntoView({block:'start'})
  }
 }
 let refStrip=null
@@ -583,7 +616,7 @@ function resetPhoto(){
   current.rot=0
  }
  openPhoto(index)
- if(matchMedia('(max-width:820px)').matches&&!focusing())stage.scrollIntoView({block:'start'})
+ if(matchMedia('(max-width:820px)').matches&&!focusing()&&!expandedView())stage.scrollIntoView({block:'start'})
 }
 $('reset').onclick=resetPhoto
 $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
@@ -596,13 +629,17 @@ window.onkeydown=e=>{if(modal.open||$('rt'))return
  if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else if(main.classList.contains('wide'))wideEdit(false);else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()
 
-$('infoEye').onclick=()=>{
- const info=$('photoInfo'),eye=$('infoEye')
- info.hidden=!info.hidden
- eye.setAttribute('aria-expanded',String(!info.hidden))
- eye.title=info.hidden?'Mostrar informações da foto':'Ocultar informações da foto'
+function setPhotoControls(visible){
+ const eye=$('infoEye')
+ stage.classList.toggle('cleanView',!visible)
+ $('photoInfo').hidden=!visible
+ eye.setAttribute('aria-expanded',String(visible))
+ eye.title=visible?'Ocultar controles e informações':'Mostrar controles e informações'
  eye.setAttribute('aria-label',eye.title)
+ eye.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(visible?'':'<path d="M3 3L21 21"/>')+'</svg>'
 }
+$('infoEye').onclick=()=>setPhotoControls(stage.classList.contains('cleanView'))
+setPhotoControls(true)
 function advancedColor(){
  const curves=tab==='Luz',s=current.s
  const box=document.createElement('details'),title=document.createElement('summary')

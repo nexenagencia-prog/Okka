@@ -17,7 +17,7 @@ function reframe(){
 function focusMode(on,next='tone'){
  toggleSplit(false)
  main.classList.remove("leftOff","rightOff");togglePanels()
- stage.classList.remove('full','zoomed')
+ stage.classList.remove('zoomed')
  main.classList.toggle('focused',on)
  main.classList.toggle('maskEditing',on&&(next==='grad'||next==='heal'||next==='skin'))
  $('rail').hidden=$('dock').hidden=!on
@@ -33,7 +33,7 @@ $('newLook').onclick=chooseReference
 $('focusSave').onclick=exportMenu
 for(const key of ['grad','angle','tone'])$(key+'Tool').onclick=()=>{
  toggleSplit(false)
- mode=key;guideLine=null;gesture=null;before=false;stage.classList.remove('zoomed','full')
+ mode=key;guideLine=null;gesture=null;before=false;stage.classList.remove('zoomed')
  main.classList.toggle('maskEditing',mode==='grad')
  refreshFocus();paint()
 }
