@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),stage=$('stage'),modal=$('modal'),article=modal.querySelector('article'),canvas=$('preview'),ctx=canvas.getContext('2d')
 const paths={
+mask:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4',
 plus:'M12 4v16M4 12h16',close:'M5 5l14 14M19 5L5 19',help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2M12 17v.2',
 reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',layers:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
 sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M19 5l-1.4 1.4',
@@ -392,7 +393,7 @@ $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
 function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. Remover reflexos atenua brilhos localizados automaticamente. Áreas totalmente brancas não contêm detalhes recuperáveis. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){resetHistory.delete(current.s);current.rot=(current.rot+1)%4;openPhoto(index)}
-for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
+for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('glare').onclick=()=>{
  if(current.s.glare)delete current.s.glare

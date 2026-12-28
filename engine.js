@@ -206,10 +206,15 @@ function localAdjust({data:d,width:w,height:h},m){
  const map=m.strokes?brushMap(m,w,h):null
  const dx=(m.x2-m.x1)*w,dy=(m.y2-m.y1)*h
  const blurred=m.blur?blurRGB(d,w,h,Math.max(1,Math.round(Math.min(w,h)*m.blur/4000))):null
+ const radius=Math.max(1,Math.hypot(dx,dy)),soft=Math.max(.001,(m.soft??45)/100)
+ const color=m.color?Number.parseInt((m.hueColor||'#ff9944').slice(1),16):0
+ const rgb=[color>>16,(color>>8)&255,color&255],mid=.25*rgb[0]+.65*rgb[1]+.1*rgb[2]
+ const chroma=rgb.map(v=>(v-mid)*(m.color||0)/100)
+ const tint=(m.tint||0)*.48
  const exposure=2**((m.power||0)/2.2)-1,temp=(m.temp||0)*.55,sat=(m.sat||0)/100
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x,j=i*4,u=x+.5-m.x1*w,v=y+.5-m.y1*h
-  let t=map?map[i]/255:m.radial?clamp((1-Math.sqrt((u/dx)**2+(v/dy)**2))/((m.soft||45)/100)):clamp(1-(u*dx+v*dy)/(dx*dx+dy*dy))
+  let t=map?map[i]/255:m.radial?clamp((1-(m.circle?Math.sqrt(u*u+v*v)/radius:Math.sqrt((u/dx)**2+(v/dy)**2)))/soft):clamp(1-(u*dx+v*dy)/(dx*dx+dy*dy))
   if(m.inverse)t=1-t
   if(!t)continue
   t=t*t*(3-2*t)
@@ -218,7 +223,8 @@ function localAdjust({data:d,width:w,height:h},m){
   for(let c=0;c<3;c++){
    const a=d[j+c],v=exposure*t
    const value=v<0?a*(1+v):a*(1+v)/(1+v*a/255)
-   d[j+c]=value+t*(light+temp*(1-c)+(a-l)*sat+(blurred?blurred[j+c]-a:0))
+   const tone=m.color?chroma[c]*4*l*(255-l)/65025-(a-l)*m.color/100:0
+   d[j+c]=value+t*(light+temp*(1-c)+tint*(c===1?-1:.5)+tone+(a-l)*sat+(blurred?blurred[j+c]-a:0))
   }
  }
 }
