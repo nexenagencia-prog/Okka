@@ -42,7 +42,7 @@ function balance(d,shift){
 }
 function grade(pic,s,ref,ev){
  const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves?s.mix/100:0
- if(ref?.curves)transfer(d,ref.curves,s.mix/100)
+ if(ref?.curves)transfer(d,ref.curves,s.mix/100,ref.refine)
  const color=ref?.[3]?.[0]??-.14,gain=2**((s.exposure/50)*.62),cont=2**(s.contrast/95+k*.25)
  const table=new Float32Array(1024)
  for(let j=0;j<256;j++){
@@ -109,7 +109,7 @@ function colorProfile(d){
  const rgb=sampleRGB(d)
  return {curves:axes.map(axis=>quantiles(rgb,axis).map(Math.round))}
 }
-function transfer(d,curves,mix){
+function transfer(d,curves,mix,refine=false){
  const samples=sampleRGB(d)
  if(samples.length<12||!mix)return
  const grid=new Float32Array(17**3*3)
@@ -117,9 +117,11 @@ function transfer(d,curves,mix){
   const n=i/3
   grid[i]=(n%17)*16;grid[i+1]=(Math.floor(n/17)%17)*16;grid[i+2]=Math.floor(n/289)*16
  }
- for(let pass=0;pass<axes.length;pass++){
+ // Refine luminance and opponent colors after channel matching on high-contrast profiles.
+ for(let step=0;step<axes.length+(refine?3:0);step++){
+  const pass=step%axes.length
   const axis=axes[pass],[a,b,c]=axis,target=curves[pass],src=quantiles(samples,axis)
-  const norm=a*a+b*b+c*c,scale=pass===0?.84:pass<3?.68:pass<6?.52:.38
+  const norm=a*a+b*b+c*c,scale=step>=axes.length ? .57 : pass===0 ? .84 : pass<3 ? .68 : pass<6 ? .52 : .38
   const lut=new Float32Array(2049)
   // Bound the slope and shift for photos with a very narrow color range.
   const bound=(pass===0?90:45)*Math.sqrt(norm)
