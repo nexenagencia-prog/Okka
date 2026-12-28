@@ -144,7 +144,7 @@ article button{overflow-wrap:anywhere}
 @media(max-width:820px){
  main:not(.focused):has(.presets.expanded) #edit{order:-2}
  .presets.expanded{order:-1}
- main:not(.focused,.wide):has(.presets.expanded) #stage:not(.full){order:-3;height:46dvh;min-height:145px}
+ main:not(.focused,.wide,.touchStudio):has(.presets.expanded) #stage:not(.full){order:-3;height:46dvh;min-height:145px}
  .expanded #quick{max-height:max(100px,calc(54dvh - 88px))}
 }
 #folders{display:none}
@@ -605,3 +605,84 @@ main.focused #mat #stage #overlay #focusBtn{display:none}
 #mat #stage.cleanView #infoEye{opacity:.55}
 #mat #stage.cleanView #infoEye:is(:hover,:focus-visible){opacity:1}
 #mat #stage #infoEye[aria-expanded=true]{background:#12121480;color:white}
+
+/* Ferramentas por toque */
+#touchTools,#touchHead{display:none}
+main.touchStudio.wide:not(.focused){
+ grid-template:minmax(0,1fr)/minmax(0,1fr);padding:0
+}
+main.touchStudio #panel{display:none!important}
+main.touchStudio #panel[data-touch]:not([data-touch=""]),#touchTools.enabled{
+ display:flex!important;position:fixed;flex-direction:column;margin:0;gap:3px;
+ border:1px solid #ffffff24;border-radius:18px;padding:5px;
+ color:#fafafa;background:linear-gradient(145deg,#ffffff13,transparent 64%),#18181bd9;
+ backdrop-filter:blur(25px) saturate(125%);-webkit-backdrop-filter:blur(25px) saturate(125%);
+ box-shadow:0 5px 24px #0003;z-index:18;isolation:isolate
+}
+main.touchStudio #panel[data-touch]:not([data-touch=""]){
+ width:min(310px,calc(100vw - 16px));height:auto;max-height:calc(100dvh - 16px);
+ --ink:#f5f5f6;--surface:#29292b;--key:#ffffff12;--muted:#ccc;--line:#ffffff25;--paper:#171719;
+ overflow:hidden;z-index:17;padding:6px 9px 10px
+}
+#touchTools.enabled{align-items:center;z-index:19}
+#touchTools button,#panel #touchHead button{
+ display:flex;justify-content:center;align-items:center;flex:none;width:40px;height:40px;
+ background:none;border:0;color:inherit;border-radius:12px;padding:0;touch-action:manipulation
+}
+#touchTools button[aria-pressed=true]{color:#151517;background:#f7f7f8}
+#touchTools svg,#panel #touchHead svg{width:20px;height:20px}
+#touchTools .grip,main.touchStudio #panel #touchHead{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#touchTools .grip svg{stroke-width:3;opacity:.65}
+#touchTools.folded button:not(:last-child),#touchTools.phone .grip{display:none}
+#touchTools.folded button:last-child{transform:rotate(180deg)}
+#touchTools.folded{opacity:.75}
+main.touchStudio #panel #touchHead{display:flex;align-items:center;justify-content:space-between;padding-left:10px;flex:none}
+#touchHead strong{font-size:14px;font-weight:500}
+#touchHead:before{content:'';position:absolute;left:50%;transform:translateX(-50%);height:4px;width:42px;border-radius:5px;background:#ffffff42}
+main.touchStudio #panel :is(header,footer,.resetRow),
+main.touchStudio #panel #edit>.row:first-child,
+main.touchStudio #panel[data-touch=adjust] :is(.presets,#presetActions),
+main.touchStudio #panel[data-touch=looks] #edit>:not(.presets,#presetActions),
+main.touchStudio #panel[data-touch=looks] #choose{display:none!important}
+main.touchStudio #panel #edit{display:flex;flex-direction:column;overflow:auto;min-height:0;flex:0 1 auto;gap:8px;margin:0;padding:0;overscroll-behavior:contain}
+main.touchStudio #panel #edit>*{flex:none}
+main.touchStudio #panel #edit #quick{max-height:42dvh}
+main.touchStudio #panel #edit .presets{flex-wrap:nowrap}
+main.touchStudio #panel #edit #suite{order:2;margin:0}
+main.touchStudio #panel #edit #suite #apply{display:flex}
+main.touchStudio #panel #edit #suite button:not(#apply){color:white}
+main.touchStudio #panel #edit #sliders{margin:0}
+main.touchStudio #panel #edit #tabs{display:flex}
+main.touchStudio #panel #edit #tabs button{flex:1}
+main.touchStudio #panel #edit .expanded #quick button{padding-left:34px}
+#touchTools.enabled.phone{
+ flex-direction:row;left:50%;transform:translateX(-50%);bottom:calc(6px + env(safe-area-inset-bottom));
+ gap:clamp(2px,1.4vw,10px);padding:4px 7px
+}
+main.phoneStudio.touchStudio #panel[data-touch]:not([data-touch=""]){
+ bottom:calc(65px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ width:min(420px,calc(100vw - 12px));max-height:min(46dvh,calc(100dvh - 76px))
+}
+main.phoneStudio #touchHead:before{display:none}
+main.phoneStudio #panel #edit #quick{max-height:25dvh}
+main.phoneStudio #mat #stage #overlay{
+ bottom:calc(62px + env(safe-area-inset-bottom) + var(--film-height,0px))
+}
+main.phoneStudio #mat #stage #film{bottom:calc(62px + env(safe-area-inset-bottom))}
+@media(any-pointer:coarse) and (max-width:599px){
+ #mat #stage #overlay #photoBottom{flex-wrap:nowrap;justify-content:space-between;gap:2px}
+ #mat #stage #overlay #photoBottom button:not(.photoAction){width:38px;height:40px;min-width:0;margin:0;padding:0;border-radius:11px}
+ #mat #stage #overlay #photoBottom button.photoAction{height:40px;padding:0 9px;border-radius:11px;font-size:12px}
+}
+
+#touchTools.enabled.rowTools{flex-direction:row}
+main.touchStudio #panel #touchHead{order:-5}
+main.phoneStudio.touchStudio #panel[data-touch]:not([data-touch=""]){height:min(36dvh,340px)}
+main.phoneStudio #mat #stage #viewport{
+ bottom:calc(62px + env(safe-area-inset-bottom) + var(--film-height,0px) + var(--sheetHeight,0px));clip-path:none
+}
+main.phoneStudio #panel #edit #lightTools{order:1}
+main.phoneStudio #panel #edit #tabs{position:sticky;top:0;z-index:1}
+main.touchStudio #panel #edit #sliders label{color:#eee}
+main.touchStudio #panel #edit #folders button{color:#eee}
+main.touchStudio:not(.phoneStudio) #panel #edit{max-height:calc(100dvh - 86px)}

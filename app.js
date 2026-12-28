@@ -97,7 +97,7 @@ canvas.title='Mantenha pressionado para ver o original'
 canvas.oncontextmenu=divider.oncontextmenu=e=>e.preventDefault()
 let photoDrag=null
 function expandedView(){
- return stage.classList.contains('full')||main.matches('.wide,.focused')
+ return stage.classList.contains('full')||main.matches('.wide,.focused,.touchStudio')
 }
 // Two neighboring frames, keyed by the edits used to render them.
 const slideCache=new Map()

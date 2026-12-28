@@ -221,3 +221,111 @@ const sideEdit=button($('edit').firstElementChild,'Ao lado',()=>{
 })
 sideEdit.id='sideEdit'
 sideEdit.title='Mudar posição dos ajustes'
+
+// Ferramentas flutuantes na edição por toque. O painel usa os controles do editor.
+;(()=>{
+ const touch=matchMedia('(pointer:coarse) and (max-width:1600px)')
+ const panel=$('panel'),edit=$('edit')
+ const bar=document.createElement('div'),head=document.createElement('div')
+ bar.id='touchTools';head.id='touchHead'
+ bar.setAttribute('role','group');bar.setAttribute('aria-label','Ferramentas de edição')
+ document.body.append(bar);panel.prepend(head)
+ let active=false,phone=false,tool='',folded=false,barPos=null,cardPos=null
+ function action(host,label,path,fn){
+  const b=button(host,'',fn)
+  b.title=label;b.setAttribute('aria-label',label)
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'
+  return b
+ }
+ const handle=action(bar,'Mover ferramentas','M8 6h.5M15 6h.5M8 12h.5M15 12h.5M8 18h.5M15 18h.5',()=>{})
+ handle.className='grip'
+ const adjust=action(bar,'Ajustes','M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',()=>showTool('adjust'))
+ const looks=action(bar,'Presets',paths.layers,()=>showTool('looks'))
+ action(bar,'Recortar','M6 3v13a2 2 0 0 0 2 2h13M3 6h1m5 0h7a2 2 0 0 1 2 2v7m0 5v1',()=>$('cropper').click())
+ action(bar,'Retouch',paths.skin,()=>openRetouch())
+ action(bar,'Estúdio',paths.star,()=>$('pro').click())
+ const fold=action(bar,'Recolher ferramentas','M5 9l7 7 7-7',()=>{folded=!folded;showTool('');layout()})
+ const title=document.createElement('strong')
+ head.append(title)
+ action(head,'Voltar ao menu','M6 6l12 12M18 6 6 18',()=>showTool(''))
+ function showTool(next){
+  tool=next===tool?'':next
+  panel.dataset.touch=tool
+  title.textContent=tool==='looks'?'Presets':'Ajustes'
+  adjust.setAttribute('aria-pressed',tool==='adjust')
+  looks.setAttribute('aria-pressed',tool==='looks')
+  if(tool==='looks'&&!presetBox.classList.contains('expanded'))presets()
+  else if(tool!=='looks'&&presetBox.classList.contains('expanded')&&active)$('choose').click()
+  if(tool)edit.scrollTop=0
+  if(active)layout()
+ }
+ function place(el,pos){
+  const x=clamp(pos.x,6,Math.max(6,innerWidth-el.offsetWidth-6))
+  const y=clamp(pos.y,6,Math.max(6,innerHeight-el.offsetHeight-6))
+  el.style.left=x+'px';el.style.top=y+'px'
+ }
+ function layout(){
+  if(!active)return
+  bar.classList.toggle('folded',folded)
+  const label=folded?'Mostrar ferramentas':'Recolher ferramentas'
+  fold.title=label;fold.setAttribute('aria-label',label)
+  if(phone){
+   main.style.setProperty('--sheetHeight',(tool?panel.offsetHeight+6:0)+'px')
+   return
+  }
+  place(bar,barPos||{x:8,y:innerHeight*.46-bar.offsetHeight/2})
+  if(tool){
+   const r=bar.getBoundingClientRect()
+   const row=bar.classList.contains('rowTools')
+   const x=r.left>innerWidth/2?r.left-panel.offsetWidth-10:r.right+10
+   const y=r.top>innerHeight/2?r.top-panel.offsetHeight-10:r.bottom+10
+   place(panel,cardPos||(row?{x:r.left,y}:{x,y:r.top}))
+  }
+ }
+ function movable(grip,el){
+  let drag
+  grip.onpointerdown=e=>{
+   if(phone||!e.isPrimary||e.button||e.target.closest('button')&&grip===head)return
+   const r=el.getBoundingClientRect()
+   drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top}
+   grip.setPointerCapture(e.pointerId);e.preventDefault()
+  }
+  grip.onpointermove=e=>{
+   if(drag?.id!==e.pointerId)return
+   const pos={x:e.clientX-drag.x,y:e.clientY-drag.y}
+   if(el===bar){
+    barPos=pos
+    bar.classList.toggle('rowTools',e.clientY<105||e.clientY>innerHeight-105)
+   }
+   else cardPos=pos
+   place(el,pos)
+  }
+  grip.onlostpointercapture=grip.onpointercancel=()=>{drag=null;layout()}
+ }
+ movable(handle,bar);movable(head,panel)
+ function sync(){
+  const mobile=Math.min(innerWidth,innerHeight)<600
+  const enabled=touch.matches&&!focusing()&&main.matches('.leftOff,.wide,:has(#stage.full)')
+  if(enabled!==active||mobile!==phone){
+   if(active)showTool('')
+   active=enabled;phone=mobile;folded=stage.matches('.cleanView')
+   main.classList.toggle('touchStudio',active)
+   main.classList.toggle('phoneStudio',active&&phone)
+   bar.classList.toggle('enabled',active);bar.classList.toggle('phone',phone)
+   for(const el of [bar,panel]){el.style.removeProperty('left');el.style.removeProperty('top')}
+   if(active)showTool('')
+   else main.style.removeProperty('--sheetHeight')
+   layout()
+  }
+ }
+ $('infoEye').addEventListener('click',()=>{
+  if(!active)return
+  folded=stage.matches('.cleanView');showTool('');layout()
+ })
+ const watch=new MutationObserver(sync)
+ for(const el of [main,stage])watch.observe(el,{attributes:true,attributeFilter:['class']})
+ new ResizeObserver(layout).observe(panel)
+ addEventListener('resize',()=>{sync();layout()})
+ touch.addEventListener('change',sync)
+ sync()
+})()
