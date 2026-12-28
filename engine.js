@@ -76,7 +76,11 @@ function grade(pic,s,ref,ev){
  for(let j=4;j<stride-4;j++)if(j%4!==3)d[(y-1)*stride+j]+=sharp*(a[mid+j]-(a[mid+j-4]+a[mid+j+4]+a[up+j]+a[down+j])*.25)
  }}
  if(s.auto&&ev)balance(d,ev)
- if(s.gradient)linearMask(pic,s.gradient)
+ if(s.mixer)mixColors(d,s.mixer)
+ if(s.curves)mapCurves(d,s.curves)
+ if(s.gradient)localAdjust(pic,s.gradient)
+ if(s.radial)localAdjust(pic,s.radial)
+ if(s.brush)localAdjust(pic,s.brush)
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
@@ -85,22 +89,6 @@ if(typeof document==='undefined')onmessage=({data:p})=>{
 }
 
 // Both endpoints are stored relative to the displayed, straightened frame.
-function linearMask({data,width,height},{x1,y1,x2,y2,power}){
- const dx=(x2-x1)*width,dy=(y2-y1)*height,len2=dx*dx+dy*dy
- if(!power||len2<.01)return
- const inc=dx/len2,amount=2**(power/2.2)-1
- for(let y=0;y<height;y++){
-  let t=((y+.5-y1*height)*dy+(.5-x1*width)*dx)/len2
-  for(let i=y*width*4,end=i+width*4;i<end;i+=4,t+=inc){
-   if(t>=1)continue
-   const u=clamp(1-t),v=amount*u*u*(3-2*u)
-   for(let c=i;c<i+3;c++){
-    const a=data[c]
-    data[c]=v<0?a*(1+v):a*(1+v)/(1+v*a/255)
-   }
-  }
- }
-}
 // Match projected color distributions. Build a smooth 17³ lookup table per source.
 const axes=[[1,1,1],[1,-1,0],[1,1,-2],[1,0,0],[0,1,0],[0,0,1],[1,0,-1],[0,1,-1],[2,-1,-1],[-1,2,-1],[1,2,1]]
 const ranks=[.001,.005,.01,.025,.05,.1,.15,.2,.25,.3,.35,.4,.45,.5,.55,.6,.65,.7,.75,.8,.85,.9,.95,.975,.99,.995,.999]
@@ -158,6 +146,106 @@ function transfer(d,curves,mix){
    const lo=(grid[p]*(1-u)+grid[p+3]*u)*(1-v)+(grid[p+51]*(1-u)+grid[p+54]*u)*v
    const hi=(grid[q]*(1-u)+grid[q+3]*u)*(1-v)+(grid[q+51]*(1-u)+grid[q+54]*u)*v
    d[i+j]+=mix*(lo*(1-w)+hi*w-d[i+j])
+  }
+ }
+}
+
+// Local edits use normalized coordinates so that the export follows the preview.
+function blurRGB(data,w,h,r){
+ const out=data.slice(),tmp=new Uint8ClampedArray(w*h)
+ function pass(src,dst,n,rows,dx,dy,tx,ty,offset,offset2){
+  for(let j=0;j<rows;j++){
+   const p=j*dy+offset,q=j*ty+offset2
+   let sum=src[p]*(r+1)
+   for(let k=1;k<=r;k++)sum+=src[p+Math.min(n-1,k)*dx]
+   for(let i=0;i<n;i++){
+    dst[q+i*tx]=sum/(2*r+1)
+    sum+=src[p+Math.min(n-1,i+r+1)*dx]-src[p+Math.max(0,i-r)*dx]
+   }
+  }
+ }
+ for(let a=0;a<2;a++)for(let c=0;c<3;c++){
+  pass(out,tmp,w,h,4,4*w,1,w,c,0)
+  pass(tmp,out,h,w,w,1,4*w,4,0,c)
+ }
+ return out
+}
+function brushMap(m,w,h){
+ const map=new Uint8Array(w*h)
+ for(const stroke of m.strokes){
+  const radius=Math.max(1,stroke.radius*Math.min(w,h))
+  let prev
+  for(const pt of stroke.points){
+   const x=pt[0]*w,y=pt[1]*h
+   const [a,b]=prev||[x,y],dx=x-a,dy=y-b
+   const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/(.35*radius)))
+   for(let k=1;k<=count;k++){
+    const u=a+dx*k/count,v=b+dy*k/count
+    for(let j=Math.max(0,Math.floor(v-radius));j<Math.min(h,v+radius);j++)
+     for(let i=Math.max(0,Math.floor(u-radius));i<Math.min(w,u+radius);i++){
+      let value=255*clamp((1-((i-u)**2+(j-v)**2)/radius**2)*1.7)
+      const idx=j*w+i
+      map[idx]=stroke.erase?Math.min(map[idx],255-value):Math.max(map[idx],value)
+     }
+   }
+   prev=[x,y]
+  }
+ }
+ return map
+}
+function localAdjust({data:d,width:w,height:h},m){
+ if(!m||m.disabled)return
+ const map=m.strokes?brushMap(m,w,h):null
+ const dx=(m.x2-m.x1)*w,dy=(m.y2-m.y1)*h
+ const blurred=m.blur?blurRGB(d,w,h,Math.max(1,Math.round(Math.min(w,h)*m.blur/4000))):null
+ const exposure=2**((m.power||0)/2.2)-1,temp=(m.temp||0)*.55,sat=(m.sat||0)/100
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,j=i*4,u=x+.5-m.x1*w,v=y+.5-m.y1*h
+  let t=map?map[i]/255:m.radial?clamp((1-Math.sqrt((u/dx)**2+(v/dy)**2))/((m.soft||45)/100)):clamp(1-(u*dx+v*dy)/(dx*dx+dy*dy))
+  if(m.inverse)t=1-t
+  if(!t)continue
+  t=t*t*(3-2*t)
+  const l=.25*d[j]+.65*d[j+1]+.1*d[j+2]
+  const light=(m.light||0)+(m.shadow||0)*(1-l/255)**3+(m.high||0)*(l/255)**3+(m.contrast||0)*(l-128)/110
+  for(let c=0;c<3;c++){
+   const a=d[j+c],v=exposure*t
+   const value=v<0?a*(1+v):a*(1+v)/(1+v*a/255)
+   d[j+c]=value+t*(light+temp*(1-c)+(a-l)*sat+(blurred?blurred[j+c]-a:0))
+  }
+ }
+}
+const hues=[0,30,60,120,180,240,275,315,360]
+function mixColors(d,mixer){
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,hi=Math.max(r,g,b),lo=Math.min(r,g,b),range=hi-lo
+  if(!range)continue
+  let hue=(360+60*(hi===r?(g-b)/range:hi===g?2+(b-r)/range:4+(r-g)/range))%360
+  let k=0
+  while(k<7&&hue>hues[k+1])k++
+  const a=mixer[k],b2=mixer[(k+1)%8]
+  if(!a&&!b2)continue
+  const weight=(hue-hues[k])/(hues[k+1]-hues[k])
+  const mix=j=>(a?.[j]||0)*(1-weight)+(b2?.[j]||0)*weight
+  const l=(hi+lo)/2,s=clamp(range/(1-Math.abs(2*l-1))*(1+mix(1)/100))
+  const L=clamp(l+mix(2)*Math.min(range*4,1)*.004)
+  hue=(hue+mix(0)+360)%360
+  for(let c=0;c<3;c++){
+   const p=(12-c*4+hue/30)%12
+   d[i+c]=255*(L-s*Math.min(L,1-L)*clamp(Math.min(p-3,9-p),-1,1))
+  }
+ }
+}
+function mapCurves(d,curves){
+ for(const [key,points] of Object.entries(curves)){
+  const lut=new Uint8ClampedArray(256)
+  for(let i=0;i<256;i++){
+   const x=i*4/255,k=Math.min(3,Math.floor(x))
+   lut[i]=points[k]+(points[k+1]-points[k])*(x-k)
+  }
+  const channel=Number(key)
+  for(let i=0;i<d.length;i+=4){
+   if(channel===0){for(let c=0;c<3;c++)d[i+c]=lut[d[i+c]]}
+   else d[i+channel-1]=lut[d[i+channel-1]]
   }
  }
 }

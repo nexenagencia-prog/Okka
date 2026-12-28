@@ -6,7 +6,7 @@
   if(stored?.name && typeof stored.name==='string'){
    user.name=stored.name
    if(/^data:image\/(png|webp|jpeg);base64,/.test(stored.image))user.image=stored.image
-   if(stored.fit==='contain')user.fit='contain'
+   if(stored.logoMode===true)user.fit='contain'
   }
  }catch{}
  function avatar(el,profile){
@@ -29,7 +29,7 @@
     <div><button id="pickAvatar">Enviar foto ou logo</button><button id="clearAvatar">Remover imagem</button></div>
    </div>
    <input id="avatarFile" type="file" accept="image/*" hidden>
-   <div id="fitOptions"><button id="portraitFit">Foto</button><button id="logoFit">Logo inteiro</button></div>
+   <div id="fitOptions"><button id="portraitFit">Preencher</button><button id="logoFit">Logo inteiro</button></div>
    <label for="studioName">Seu nome ou nome do estúdio</label>
    <input id="studioName" maxlength="52" placeholder="Nome do estúdio" autocomplete="off">
    <p class="note">Este perfil fica salvo apenas neste navegador.</p>
@@ -55,13 +55,13 @@
     const c=surface(await decode(image),0,384)
     if(!save.isConnected)return
     draft.image=c.toDataURL('image/webp',.94)
-    draft.fit=image.type==='image/png'||c.width>c.height*1.4?'contain':'cover'
+    draft.fit='cover'
     error.textContent='';refresh()
    }catch{error.textContent='Não foi possível abrir a imagem. Tente JPG, PNG ou WebP.'}
    finally{save.disabled=false}
   }
   save.onclick=()=>{
-   draft.name=field.value.trim()
+   draft.logoMode=draft.fit==='contain';draft.name=field.value.trim()
    if(!draft.name){error.textContent='Digite um nome para o perfil.';field.focus();return}
    try{localStorage.setItem(key,JSON.stringify(draft))}
    catch{error.textContent='Não foi possível salvar. Verifique o espaço e as permissões do navegador.';return}

@@ -1,3 +1,4 @@
+let maskKey='gradient',effect='power',brushSize=8,eraser=false
 let baseCanvas,originalPixels,mode='tone',gesture=null,guideLine=null,railVersion=0
 const main=document.querySelector('main'),guides=$('guides')
 const focusing=()=>main.classList.contains('focused')
@@ -84,11 +85,29 @@ function options(){
   button(el,'Salvar novo preset',()=>folderForm())
   button(el,'Ajustes',()=>focusMode(false))
  }else if(mode==='grad'){
-  if(!s.gradient)note('Arraste do céu até o horizonte. O início recebe o efeito mais forte.')
+  const select=document.createElement('select')
+  select.setAttribute('aria-label','Tipo de máscara')
+  for(const [key,title] of Object.entries({gradient:'Degradê linear',radial:'Radial',brush:'Pincel'}))select.add(new Option(title,key))
+  select.value=maskKey;el.append(select)
+  select.onchange=()=>{maskKey=select.value;effect=maskKey==='radial'?'blur':'power';gesture=guideLine=null;options();drawGuides()}
+  const m=s[maskKey]
+  if(maskKey==='brush'){
+   slider('Tamanho',1,30,1,brushSize,'%',v=>brushSize=v)
+   button(el,eraser?'Voltar ao pincel':'Borracha',()=>{eraser=!eraser;options()},eraser)
+  }
+  if(!m)note(({gradient:'Arraste do céu até o horizonte.',radial:'Arraste do centro para fora. O fundo será desfocado.',brush:'Pinte a região que deseja ajustar.'})[maskKey])
   else{
-   slider('Exposição local',-3,3,.05,s.gradient.power,' EV',v=>{s.gradient.power=v;change()})
-   button(el,'Inverter',()=>{let g=s.gradient;s.gradient={...g,x1:g.x2,y1:g.y2,x2:g.x1,y2:g.y1};change();refreshFocus()})
-   button(el,'Remover',()=>{delete s.gradient;change();refreshFocus()})
+   const effects={power:'Exposição',light:'Luz',shadow:'Sombras',high:'Realces',contrast:'Contraste',temp:'Temperatura',sat:'Saturação',blur:'Desfoque'}
+   if(maskKey==='radial')effects.soft='Suavidade'
+   const tool=document.createElement('select')
+   tool.setAttribute('aria-label','Ajuste local')
+   for(const [key,title] of Object.entries(effects))tool.add(new Option(title,key))
+   el.append(tool);tool.value=effect
+   tool.onchange=()=>{effect=tool.value;options()}
+   const ev=effect==='power'
+   slider(effects[effect],ev?-3:effect==='blur'?0:effect==='soft'?1:-100,ev?3:100,ev ? .05 : 1,m[effect]||0,ev?' EV':'',v=>{m[effect]=v;change()})
+   button(el,'Inverter',()=>{m.inverse=!m.inverse;change();refreshFocus()},m.inverse)
+   button(el,'Remover',()=>{delete s[maskKey];change();refreshFocus()})
   }
  }else{
   slider('Ângulo',-45,45,.1,s.angle||0,'°',v=>{s.angle=v;reframe();change()})
@@ -114,9 +133,21 @@ function drawGuides(){
  if(mode==='angle'){
   for(let j=1;j<6;j++)result+=line(w*j/6,0,w*j/6,h,.55)+line(0,h*j/6,w,h*j/6,.55)
  }
- const g=guideLine||(mode==='grad'&&current.s.gradient)
+ const g=guideLine||(mode==='grad'&&current.s[maskKey])
+ if(mode==='grad'&&maskKey==='brush'){
+  guides.replaceChildren()
+  if(gesture){
+   const pt=gesture.stroke.points.at(-1)
+   guides.innerHTML='<circle fill="none" cx="'+pt[0]*w+'" cy="'+pt[1]*h+'" r="'+brushSize*Math.min(w,h)/100+'"/>'
+  }
+  return
+ }
  if(g){
   const a=g.x1*w,b=g.y1*h,c=g.x2*w,d=g.y2*h
+  if(mode==='grad'&&maskKey==='radial'){
+   guides.innerHTML='<ellipse cx="'+a+'" cy="'+b+'" rx="'+Math.abs(c-a)+'" ry="'+Math.abs(d-b)+'" fill="none"/><circle cx="'+a+'" cy="'+b+'" r="7" fill="#ff7939"/><circle cx="'+c+'" cy="'+d+'" r="7" fill="#222"/>'
+   return
+  }
   if(mode==='grad'){
    const k=(w+h)/Math.max(1,Math.hypot(c-a,d-b)),u=(d-b)*k,v=(a-c)*k
    for(let t of [0,.5,1]){
@@ -137,11 +168,17 @@ function point(e){
 guides.onpointerdown=e=>{
  if(!pic||!e.isPrimary||e.button!==0)return
  e.preventDefault();guides.setPointerCapture(e.pointerId)
- const [x,y]=point(e),[w,h]=dimensions(),g=mode==='grad'?current.s.gradient:null
+ const [x,y]=point(e),[w,h]=dimensions(),g=mode==='grad'?current.s[maskKey]:null
+ if(mode==='grad'&&maskKey==='brush'){
+  const stroke={points:[[x,y]],radius:brushSize/100,erase:eraser}
+  gesture={id:e.pointerId,stroke,g}
+  current.s.brush={power:.6,...g,strokes:[...(g?.strokes||[]),stroke]}
+  change();return
+ }
  let kind='new'
  if(g){
   const hit=(a,b)=>Math.hypot((x-a)*w,(y-b)*h)<18
-  if(hit(g.x1,g.y1))kind='start'
+  if(hit(g.x1,g.y1))kind=maskKey==='radial'?'move':'start'
   else if(hit(g.x2,g.y2))kind='end'
   else if(hit((g.x1+g.x2)/2,(g.y1+g.y2)/2))kind='move'
  }
@@ -150,7 +187,12 @@ guides.onpointerdown=e=>{
 guides.onpointermove=e=>{
  if(gesture?.id!==e.pointerId)return
  const [u,v]=point(e),{x,y,kind,g}=gesture
- let next={x1:x,y1:y,x2:u,y2:v,power:g?.power??-1}
+ if(gesture.stroke){
+  const points=gesture.stroke.points,last=points.at(-1)
+  if(Math.hypot(u-last[0],v-last[1])>.002){points.push([u,v]);change()}
+  return
+ }
+ let next={...(maskKey==='radial'?{radial:true,blur:55,soft:45,inverse:true}:{power:-1}),...g,x1:x,y1:y,x2:u,y2:v}
  if(kind==='start')next={...g,x1:u,y1:v}
  if(kind==='end')next={...g,x2:u,y2:v}
  if(kind==='move'){
@@ -159,14 +201,15 @@ guides.onpointermove=e=>{
   next={...g,x1:g.x1+dx,x2:g.x2+dx,y1:g.y1+dy,y2:g.y2+dy}
  }
  const [w,h]=dimensions()
+ if(mode==='grad'&&maskKey==='radial'&&(Math.abs(next.x2-next.x1)*w<4||Math.abs(next.y2-next.y1)*h<4))return
  if(Math.hypot((next.x2-next.x1)*w,(next.y2-next.y1)*h)<8)return
  guideLine=next
- if(mode==='grad'){current.s.gradient=next;change()}else drawGuides()
+ if(mode==='grad'){current.s[maskKey]=next;change()}else drawGuides()
 }
 function finishGesture(e){
  if(gesture?.id!==e.pointerId)return
  if(e.type==='pointerup')guides.onpointermove(e)
- if(e.type!=='pointerup'&&mode==='grad')current.s.gradient=gesture.g
+ if(e.type!=='pointerup'&&mode==='grad')current.s[maskKey]=gesture.g
  if(mode==='angle'&&guideLine&&e.type==='pointerup'){
   const {x1,x2,y1,y2}=guideLine,[w,h]=dimensions()
   const tilt=(Math.atan2((y2-y1)*h,(x2-x1)*w)*180/Math.PI+225)%90-45

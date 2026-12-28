@@ -132,7 +132,9 @@ function controls(){
  let input=l.lastChild;input.min=['mix','sharp','vignette'].includes(k)?0:-100;input.max=100;input.value=current.s[k]
  function update(){let v=+input.value;l.querySelector('output').value=k==='exposure'?(v/50).toFixed(2)+' EV':v+(k==='mix'?'%':'');input.style.setProperty('--p',(v-input.min)/(100-input.min)*100+'%')}
  input.oninput=()=>{current.s[k]=+input.value;update();change()};input.ondblclick=()=>{input.value=clean()[k];input.oninput()};update();$('sliders').append(l)
- }}
+ }
+ if(tab==='Cor'||tab==='Luz')advancedColor()
+}
 let cache=new Map(),queue=[],active=0
 async function run(){
  if(active>=3||!queue.length)return
@@ -343,7 +345,7 @@ function loadFiles(files){
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Degradê para escurecer uma região ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
@@ -352,7 +354,81 @@ $('reset').onclick=()=>{current.s=clean();current.rot=0;openPhoto(index)}
 $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e o degradê de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s={...current.s,angle:p.s.angle,gradient:p.s.gradient};scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
+$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush});scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
-window.onkeydown=e=>{if(modal.open||e.target.tagName==='INPUT')return;if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
+window.onkeydown=e=>{if(modal.open||e.target.matches('input,select'))return;if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()
+
+$('infoEye').onclick=()=>{
+ show('Informações da foto')
+ for(const [key,value] of [['Arquivo',current.name],['Dimensões',$('format').textContent],['Posição',$('pos').textContent],['Preset',labelFor(current.s.preset)]]){
+  const line=document.createElement('div')
+  line.className='photoDetail'
+  const label=document.createElement('small')
+  label.textContent=key
+  line.append(label,document.createTextNode(value));article.append(line)
+ }
+}
+
+function advancedColor(){
+ const curves=tab==='Luz',s=current.s
+ const box=document.createElement('details'),title=document.createElement('summary')
+ title.textContent=curves?'Curva de tons':'Misturador HSL'
+ const list=document.createElement('select'),body=document.createElement('div')
+ box.className='advanced';list.setAttribute('aria-label',curves?'Canal da curva':'Faixa de cor')
+ const choices=curves?['RGB','Vermelho','Verde','Azul']:['Vermelho','Laranja','Amarelo','Verde','Aqua','Azul','Roxo','Magenta']
+ choices.forEach((t,i)=>list.add(new Option(t,i)))
+ box.append(title,list,body);$('sliders').append(box)
+ function draw(){
+  body.replaceChildren()
+  const key=list.value
+  if(curves){
+   const graph=document.createElement('canvas')
+   graph.width=graph.height=300
+   const values=s.curves?.[key]?.slice()||[0,64,128,191,255]
+   const g=graph.getContext('2d')
+   function plot(){
+    g.clearRect(0,0,300,300)
+    g.lineWidth=1;g.strokeStyle='#444'
+    for(let i=0;i<=4;i++){g.strokeRect(10,10,i*70,280);g.strokeRect(10,10,280,i*70)}
+    g.strokeStyle=g.fillStyle=['#fff','#ff886d','#7ee0a8','#83c7ff'][key];g.lineWidth=3
+    g.beginPath()
+    values.forEach((v,i)=>g.lineTo(10+70*i,290-v*280/255));g.stroke()
+    values.forEach((v,i)=>{g.beginPath();g.arc(10+70*i,290-v*280/255,7,0,Math.PI*2);g.fill()})
+   }
+   let active
+   graph.onpointerdown=e=>{
+    graph.setPointerCapture(e.pointerId)
+    active=clamp(Math.round((e.offsetX*300/graph.clientWidth-10)/70),0,4)
+    graph.onpointermove(e)
+   }
+   graph.onpointermove=e=>{
+    if(!graph.hasPointerCapture(e.pointerId))return
+    values[active]=Math.round(255*clamp((290-e.offsetY*300/graph.clientHeight)/280))
+    s.curves={...s.curves,[key]:values}
+    plot();change()
+   }
+   body.append(graph);plot()
+  }else{
+   const values=s.mixer?.[key]?.slice()||[0,0,0]
+   ;['Matiz','Saturação','Luminosidade'].forEach((t,i)=>{
+    const label=document.createElement('label')
+    label.innerHTML='<span class="row">'+t+'<output></output></span><input type="range" aria-label="HSL '+t+'">'
+    const input=label.lastChild,max=i?100:45
+    Object.assign(input,{min:-max,max,value:values[i]})
+    function sync(){
+     label.querySelector('output').value=input.value
+     input.style.setProperty('--p',50+input.value*50/max+'%')
+    }
+    input.oninput=()=>{values[i]=Number(input.value);s.mixer={...s.mixer,[key]:values};sync();change()}
+    body.append(label);sync()
+   })
+  }
+  button(body,curves?'Zerar canal':'Zerar cor',()=>{
+   const group=curves?s.curves:s.mixer
+   if(group)delete group[key]
+   draw();change()
+  })
+ }
+ list.onchange=draw;draw()
+}

@@ -183,3 +183,42 @@ article button{overflow-wrap:anywhere}
  #overlay #compare,#overlay #focusBtn{font-size:0;gap:0;padding:8px}
  #overlay #compare svg,#overlay #focusBtn svg{display:block}
 }
+
+#mark,#mobileAvatar,#profileTools #avatarPreview,#mark img,#mobileAvatar img,#avatarPreview img{border-radius:22%;overflow:hidden}
+#mark img,#mobileAvatar img,#avatarPreview img{display:block;object-fit:cover;object-position:center}
+#profileTools #avatarPreview{padding:0}
+#mark,#mobileAvatar{flex:none}
+#mobileAvatar{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#profileTools #avatarPreview img{min-width:0}
+#overlay #photoBottom{margin:0;display:flex}
+#overlay #infoEye{border-radius:50%;width:42px;height:42px;padding:0}
+.photoDetail{display:grid;gap:5px;overflow-wrap:anywhere}
+.photoDetail small,.exportHint{color:#b7b7bd}
+footer{flex-direction:row}
+footer #add,footer #save{height:46px;flex:1;min-width:0;padding:0 5px;font-size:14px;gap:6px}
+#apply{flex:none}
+#exportForm{display:grid;gap:13px}
+#exportForm label{display:grid;gap:6px;font-size:13px;color:#c9c9cc}
+#exportForm select,#exportForm input{width:100%;color:white;font-size:15px}
+#exportForm .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#exportForm [hidden]{display:none}
+#exportForm .exportHint,#exportForm p{margin:0;font-size:13px;line-height:1.45}
+#exportError{color:#ffad89}
+#exportError:empty{display:none}
+#exportProgress{width:100%;accent-color:#ff8b55}
+.advanced{border-top:1px solid #ffffff14;padding:9px 0 2px}
+.advanced summary{font-size:13px;cursor:pointer}
+.advanced select{width:100%;margin:10px 0}
+.advanced>div{display:grid;gap:10px}
+.advanced canvas{width:100%;height:auto;aspect-ratio:1;touch-action:none;background:#18181a;cursor:crosshair}
+.advanced button{font-size:12px;padding:9px;background:#303033}
+#options select,.advanced select{font-size:13px;background:#303033;border:0;border-radius:12px;padding:10px}
+#options select{max-width:47%}
+#dock{max-height:45dvh;overflow:auto}
+@media(min-width:821px){
+ body:has(main:not(.leftOff):not(.focused)) #importTop{display:none}
+ #right{margin-left:auto}
+ #importTop:not([hidden])+#right{margin-left:0}
+ body:has(main:not(.leftOff):not(.focused)) #bar #right{margin-left:auto}
+}
+#mark:not(:has(img)){overflow:visible}
