@@ -314,7 +314,7 @@ function commitCatalog(next){
 }
 function settingsFor(n,previous){
  const recipe=recipes.get(n)
- if(recipe)return {...structuredClone(recipe.settings),spots:previous.spots}
+ if(recipe)return {...structuredClone(recipe.settings),spots:previous.spots,retouch:previous.retouch}
  const next={...previous,preset:n,mix:100}
  delete next.basePreset
  return next
@@ -393,6 +393,7 @@ function folderForm(only=false){
    const id='recipe-'+crypto.randomUUID()
    const settings=structuredClone(current.s)
    delete settings.spots
+   delete settings.retouch
    settings.basePreset=settings.basePreset||settings.preset
    settings.preset=id
    entry={name,id,settings,folder}
@@ -532,6 +533,7 @@ function help(){show('NEO1','<p>Importe fotos ou arraste um lote para a tela. Os
 function rotate(turns=1){
  if(typeof turns!=='number')turns=1
  resetHistory.delete(current.s)
+ for(let i=0;i<turns;i++)for(const layer of Object.values(current.s.retouch||{}))for(const stroke of layer.strokes)for(const pt of stroke.points)[pt[0],pt[1]]=[1-pt[1],pt[0]]
  for(let i=0;i<turns;i++)for(const pt of current.s.spots||[])[pt.x,pt.y]=[1-pt.y,pt.x]
  for(let i=0;i<turns;i++){
  const c=current.s.crop
@@ -541,7 +543,7 @@ function rotate(turns=1){
  current.rot=(current.rot+turns)%4
  openPhoto(index)
 }
-for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Tratamento de pele',()=>focusMode(true,'skin')],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
+for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Retouch Pro · Tratamento de pele',()=>openRetouch()],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('glare').onclick=()=>{
  if(current.s.glare)delete current.s.glare

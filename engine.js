@@ -95,6 +95,7 @@ function grade(pic,s,ref,ev){
  if(s.brush)localAdjust(pic,s.brush)
  if(s.glare)reduceGlare(pic)
  if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
+ if(s.retouch)retouchPortrait(pic,s.retouch)
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
@@ -401,4 +402,55 @@ function finishPortrait({data:d,width:w,height:h},s,src){
  d[j]=v+shift*clamp(Math.min(l,255-l)/32)
  }
  }
+}
+
+// Normalized, independent portrait masks shared by preview, filmstrip and export.
+function retouchPortrait(pic,layers,cache={}){
+ const {data:d,width:w,height:h}=pic
+ const size=Math.min(w,h)
+ const active=Object.entries(layers).filter(([,l])=>l.amount&&l.strokes.length)
+ const need=active.some(([id])=>['skin','even','micro','under','eyes','red'].includes(id))
+ if(need)cache.detail??=blurRGB(d,w,h,Math.max(1,Math.round(size*.002)))
+ if(active.some(([id])=>['skin','even','micro','under','red'].includes(id)))cache.tone??=blurRGB(d,w,h,Math.max(2,Math.round(size*.012)))
+ for(const [id,layer] of active){
+  if(!layer.amount||!layer.strokes.length)continue
+  const mask=brushMap(layer,w,h),amount=layer.amount/100
+  for(let j=0;j<mask.length;j++){
+   if(!mask[j])continue
+   const i=j*4,l=.25*d[i]+.65*d[i+1]+.1*d[i+2],k=amount*mask[j]/255
+   const roll=clamp(Math.min(l,255-l)/48)
+   const f=cache.detail,t=cache.tone
+   const delta=t?(.25*(t[i]-f[i])+.65*(t[i+1]-f[i+1])+.10*(t[i+2]-f[i+2])):0
+   const edge=1/(1+(delta/24)**4)
+   const grain=f?l-(.25*f[i]+.65*f[i+1]+.10*f[i+2]):0
+   for(let c=0;c<3;c++){
+    const a=i+c,v=d[a]
+    let shift=0
+    switch(id){
+     // Modify the middle frequency band while retaining the fine residual.
+     case 'skin':{
+      const preserve=(layer.pores??100)/100
+      const residual=v-f[a]
+      shift=edge*((t[a]-f[a])*.82+(preserve-1)*residual/(1+(grain/16)**2))
+      break
+     }
+     case 'micro':shift=clamp(delta,-15,15)*edge*roll;break
+     case 'red':{
+      const redness=clamp(((f[i]-f[i+1])-(t[i]-t[i+1])+3)/15)
+      shift=(t[a]-f[a]-delta)*redness*edge
+      break
+     }
+     case 'even':shift=(t[a]-f[a]-delta)*.95*edge;break
+     case 'under':shift=(Math.max(0,delta)*.6*edge+19)*roll+(l-v)*.15;break
+     case 'shine':shift=-clamp((l-142)/94)*40;break
+     case 'eyes':shift=clamp((v-cache.detail[a])*1.3,-30,30)+roll*8;break
+     case 'teeth':shift=clamp((l-45)/85)*((l-v)*.85+roll*26);break
+     case 'dodge':shift=roll*39;break
+     case 'burn':shift=-roll*39;break
+    }
+    d[a]=v+shift*k
+   }
+  }
+ }
+ return pic
 }
