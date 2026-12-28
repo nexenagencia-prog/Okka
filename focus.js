@@ -1,3 +1,4 @@
+let spotSize=1.6,spotHover=null
 let pendingMask={},pendingOwner=null,pendingKind='',pendingEdited=false
 let maskKey='gradient',effect='power',brushSize=8,eraser=false
 let baseCanvas,originalPixels,mode='tone',gesture=null,guideLine=null,railVersion=0
@@ -18,10 +19,10 @@ function focusMode(on,next='tone'){
  main.classList.remove("leftOff","rightOff");togglePanels()
  stage.classList.remove('full','zoomed')
  main.classList.toggle('focused',on)
- main.classList.toggle('maskEditing',on&&next==='grad')
+ main.classList.toggle('maskEditing',on&&(next==='grad'||next==='heal'))
  $('rail').hidden=$('dock').hidden=!on
  $('focusBtn').setAttribute('aria-pressed',on)
- mode=next;gesture=guideLine=null;before=false;pendingOwner=null;eraser=false
+ mode=next;spotHover=null;gesture=guideLine=null;before=false;pendingOwner=null;eraser=false
  if(on){refreshFocus();window.scrollTo(0,0)}
  else{railVersion++;$('looks').replaceChildren()}
  drawGuides();paint()
@@ -41,7 +42,7 @@ function refreshFocus(){
  options()
  const rail=$('looks'),scroll=rail.scrollTop,version=++railVersion
  rail.replaceChildren()
- if(!pic||mode==='grad')return
+ if(!pic||mode==='grad'||mode==='heal')return
  const mini=pixels(surface(baseCanvas,0,140,current.s.angle)),snap={...current.s},light=ev
  const pending=[]
  for(const n of ['Original','1B','1C',...cinemaInfo.keys(),...customNames().reverse(),...Array.from(recipes.keys()).reverse()]){
@@ -68,7 +69,7 @@ function options(){
  for(const key of ['grad','angle','tone'])$(key+'Tool').classList.toggle('on',mode===key)
  const el=$('options');el.replaceChildren()
  if(!pic){
-  if(mode==='grad')button(el,'Voltar aos ajustes',()=>focusMode(false),true)
+  if(mode==='grad'||mode==='heal')button(el,'Voltar aos ajustes',()=>focusMode(false),true)
   return
  }
  function slider(title,min,max,step,value,suffix,fn){
@@ -91,6 +92,11 @@ function options(){
   button(el,'Salvar novo preset',()=>folderForm())
   button(el,$('resetLabel').textContent,resetPhoto).id='focusReset'
   button(el,'Ajustes',()=>focusMode(false))
+ }else if(mode==='heal'){
+  slider('Raio do retoque',.3,6,.1,spotSize,'%',v=>{spotSize=v})
+  if(s.spots?.length)button(el,'Desfazer ponto',()=>{s.spots.pop();if(!s.spots.length)delete s.spots;change();options()})
+  button(el,'Concluir',()=>focusMode(false),true).id='finishSpot'
+  note('Toque na mancha ou arraste o círculo e solte para corrigir.')
  }else if(mode==='grad'){
   const select=document.createElement('select')
   select.setAttribute('aria-label','Tipo de máscara')
@@ -166,7 +172,7 @@ function options(){
  }else{
   slider('Ângulo',-45,45,.1,s.angle||0,'°',v=>{s.angle=v;reframe();change()})
   button(el,'90°',rotate)
-  button(el,'Zerar',()=>{s.angle=0;current.rot=0;openPhoto(index)})
+  button(el,'Zerar',()=>{s.angle=0;rotate((4-current.rot)%4)})
   note('Trace uma linha no horizonte para nivelar. As bordas são recortadas automaticamente.')
  }
 }
@@ -183,6 +189,11 @@ function drawGuides(){
  guides.style.width=w+'px';guides.style.height=h+'px'
  if(before){guides.replaceChildren();return}
  const line=(a,b,c,d,opacity=1)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" opacity="'+opacity+'"/>'
+ if(mode==='heal'){
+  const spot=gesture||spotHover
+  guides.innerHTML=spot?'<circle cx="'+spot.x*w+'" cy="'+spot.y*h+'" r="'+spotSize*Math.min(w,h)/100+'" fill="none"/>':''
+  return
+ }
  let result=''
  if(mode==='angle'){
   for(let j=1;j<6;j++)result+=line(w*j/6,0,w*j/6,h,.55)+line(0,h*j/6,w,h*j/6,.55)
@@ -230,6 +241,7 @@ guides.onpointerdown=e=>{
  if(!pic||!e.isPrimary||e.button!==0)return
  e.preventDefault();guides.setPointerCapture(e.pointerId)
  const [x,y]=point(e),[w,h]=dimensions(),g=mode==='grad'?current.s[maskKey]:null
+ if(mode==='heal'){spotHover=null;gesture={id:e.pointerId,x,y};drawGuides();return}
  if(mode==='grad'&&maskKey==='brush'){
   const stroke={points:[[x,y]],radius:brushSize/100,erase:eraser}
   gesture={id:e.pointerId,stroke,g}
@@ -246,9 +258,14 @@ guides.onpointerdown=e=>{
  }
  gesture={id:e.pointerId,x,y,kind,g};before=false;paint()
 }
+guides.onpointerleave=()=>{if(mode==='heal'){spotHover=null;drawGuides()}}
 guides.onpointermove=e=>{
+ if(mode==='heal'&&!gesture&&e.pointerType==='mouse'){
+  const [x,y]=point(e);spotHover={x,y};drawGuides();return
+ }
  if(gesture?.id!==e.pointerId)return
  const [u,v]=point(e),{x,y,kind,g}=gesture
+ if(mode==='heal'){gesture.x=u;gesture.y=v;drawGuides();return}
  if(gesture.stroke){
   const points=gesture.stroke.points,last=points.at(-1)
   if(Math.hypot(u-last[0],v-last[1])>.002){points.push([u,v]);change()}
@@ -271,6 +288,10 @@ guides.onpointermove=e=>{
 function finishGesture(e){
  if(gesture?.id!==e.pointerId)return
  if(e.type==='pointerup')guides.onpointermove(e)
+ if(mode==='heal'&&e.type==='pointerup'){
+  current.s.spots??=[]
+  current.s.spots.push({x:gesture.x,y:gesture.y,r:spotSize/100})
+ }
  if(e.type!=='pointerup'&&mode==='grad')current.s[maskKey]=gesture.g
  if(mode==='angle'&&guideLine&&e.type==='pointerup'){
   const {x1,x2,y1,y2}=guideLine,[w,h]=dimensions()

@@ -42,6 +42,9 @@ function balance(d,shift){
 }
 function grade(pic,s,ref,ev){
  const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves&&!ref.look?s.mix/100:0
+ if(s.spots)for(const spot of s.spots)repairSpot(d,w,h,spot)
+ const amount=s.skin?.[s.skin.level]
+ if(amount)softenSkin(d,w,h,amount/100)
  if(ref?.look && s.mix>0){
   const amount=clamp(s.mix/100),original=amount<1?d.slice():null
   grade(pic,ref.look,null,0)
@@ -83,6 +86,9 @@ function grade(pic,s,ref,ev){
  if(s.auto&&ev)balance(d,ev)
  if(s.mixer)mixColors(d,s.mixer)
  if(s.curves)mapCurves(d,s.curves)
+ if(s.texture)detailBand(d,w,h,.0025,s.texture/70)
+ if(s.clarity)detailBand(d,w,h,.018,s.clarity/65)
+ if(s.haze)detailBand(d,w,h,.035,s.haze/100,true)
  if(s.gradient)localAdjust(pic,s.gradient)
  if(s.radial)localAdjust(pic,s.radial)
  if(s.brush)localAdjust(pic,s.brush)
@@ -317,5 +323,55 @@ function reduceGlare({data:d,width:w,height:h}){
   d[i]=r+mix*(red/(2*total)-r)
   d[i+1]=g+mix*(green/(2*total)-g)
   d[i+2]=b+mix*(blue/(2*total)-b)
+ }
+}
+
+// Heal a small blemish using the local colour slope and texture of the nearest
+// matching patch. Coordinates and radius scale with the final output.
+function repairSpot(d,w,h,{x,y,r}){
+ const cx=Math.round(x*(w-1)),cy=Math.round(y*(h-1)),R=Math.max(2,r*Math.min(w,h))
+ const at=(a,b)=>4*(clamp(Math.round(a),0,w-1)+w*clamp(Math.round(b),0,h-1))
+ let best=Infinity,dx=0,dy=0,offset=[0,0,0]
+ for(let j=0;j<24;j++){
+  const angle=j*Math.PI/12,u=Math.round(Math.cos(angle)*R*2.4),v=Math.round(Math.sin(angle)*R*2.4)
+  if(cx+u<R||cy+v<R||cx+u>=w-R||cy+v>=h-R)continue
+  const diff=[0,0,0];let score=0
+  for(let n=0;n<24;n++){
+   const a=cx+R*Math.cos(n*Math.PI/12),b=cy+R*Math.sin(n*Math.PI/12)
+   const i=at(a,b),k=at(a+u,b+v)
+   for(let c=0;c<3;c++){const z=d[i+c]-d[k+c];diff[c]+=z/24;score+=z*z}
+  }
+  if(score<best){best=score;dx=u;dy=v;offset=diff}
+ }
+ for(let j=Math.max(0,Math.floor(cy-R));j<=Math.min(h-1,cy+R);j++)
+  for(let i=Math.max(0,Math.floor(cx-R));i<=Math.min(w-1,cx+R);i++){
+   const distance=Math.hypot(i-cx,j-cy)/R
+   if(distance>=1)continue
+   let t=clamp((1-distance)/.36);t*=t*(3-2*t)
+   const a=at(i,j),b=at(i+dx,j+dy)
+   for(let c=0;c<3;c++)d[a+c]+=t*(d[b+c]+offset[c]-d[a+c])
+  }
+}
+function softenSkin(d,w,h,amount){
+ const base=blurRGB(d,w,h,Math.max(1,Math.round(Math.min(w,h)*(.002+.004*amount))))
+ for(let i=0;i<d.length;i+=4){
+  const r=base[i],g=base[i+1],b=base[i+2],y=.299*r+.587*g+.114*b
+  const cr=.713*(r-y),cb=.564*(b-y)
+  const skin=clamp((cr-3)/9)*clamp((54-cr)/14)*clamp((cb+44)/13)*clamp((7-cb)/9)*clamp((g-b+8)/10)*clamp((y-12)/30)
+  if(!skin)continue
+  const edge=Math.max(Math.abs(d[i]-r),Math.abs(d[i+1]-g),Math.abs(d[i+2]-b))
+  const weight=amount*skin/(1+(edge/(14+amount*19))**3)
+  for(let c=0;c<3;c++)d[i+c]+=(base[i+c]-d[i+c])*weight
+ }
+}
+function detailBand(d,w,h,r,strength,haze=false){
+ const base=blurRGB(d,w,h,Math.max(1,Math.round(Math.min(w,h)*r)))
+ for(let i=0;i<d.length;i+=4){
+  const l=.25*d[i]+.65*d[i+1]+.1*d[i+2]
+  const average=.25*base[i]+.65*base[i+1]+.1*base[i+2]
+  const diff=l-average,limit=haze?38:26
+  const delta=strength*diff/(1+Math.abs(diff)/limit)*clamp(Math.min(l,255-l)/40)
+  const air=haze?strength*clamp(Math.min(base[i],base[i+1],base[i+2])/230)*.52:0
+  for(let c=0;c<3;c++)d[i+c]+=delta+air*(d[i+c]-224)
  }
 }

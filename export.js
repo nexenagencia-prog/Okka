@@ -12,7 +12,7 @@ function archive(){
  bytes+=30+str.length+blob.size
  },finish(){let count=entries.length/4;return new Blob([...parts,...entries,pack([0x06054b50,4],[0,4],[count,2],[count,2],[entries.reduce((s,e)=>s+e.length,0),4],[bytes,4],[0,2])],{type:'application/zip'})}}
 }
-async function render(p,worker,{kind='extreme',square=false}={}){
+async function render(p,worker,{kind='extreme',square=false,logo=null}={}){
  const img=await decode(p.file),max=outputSizes[kind][1]
  const short=Math.min(img.width,img.height),long=Math.max(img.width,img.height)
  let c=surface(img,p.rot,square?max*long/short:max,p.s.angle)
@@ -25,6 +25,7 @@ async function render(p,worker,{kind='extreme',square=false}={}){
   out=document.createElement('canvas');out.width=out.height=edge
   out.getContext('2d').drawImage(c,-Math.floor((c.width-edge)/2),-Math.floor((c.height-edge)/2))
  }
+ if(logo)stampLogo(out,logo)
  return await new Promise((ok,no)=>out.toBlob(b=>b?ok(b):no(Error()),'image/jpeg',outputSizes[kind][2]))
  }finally{c.width=c.height=1}
 }
@@ -66,7 +67,10 @@ function exportMenu(){
  dest.add(new Option('Pasta em ZIP','zip'))
  dest.add(new Option('Baixar JPEG','one'))
  if(navigator.share)dest.add(new Option('Compartilhar foto','share'))
+ const selectedLogo=logoTools(form)
  const submit=button(form,'Exportar',async()=>{
+  const logo=selectedLogo()
+  if(logo===false)return
   const target=dest.value,kind=q.value,square=$('shape').value==='square'
   const folder=folderSafe(field.value)
   if(['dir','zip'].includes(target)&&(!folder||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(folder))){
@@ -83,7 +87,7 @@ function exportMenu(){
     return
    }
   }
-  if(submit.isConnected&&modal.open)batch(list,target,dir,{folder,kind,square})
+  if(submit.isConnected&&modal.open)batch(list,target,dir,{folder,kind,square,logo})
  },true)
  function update(){
   const all=$('scope').value==='all',square=$('shape').value==='square'
@@ -135,4 +139,117 @@ async function batch(list,mode,dir,opts){
  else{modal.close();notify(done+' foto(s) exportada(s)'+(dir?' em '+dir.name:''))}
  }catch{if(!cancel)show('Exportação interrompida','<p>'+done+' arquivo(s) processado(s). Verifique o espaço e a permissão da pasta.</p>')}
  finally{worker.terminate();modal.removeEventListener('close',stop)}
+}
+
+// Keep the logo in memory for the current session. Only composite onto the output.
+let logoChoice={image:null,x:.96,y:.96,size:22,alpha:90,position:'br'}
+function stampLogo(out,logo){
+ const g=out.getContext('2d'),img=logo.image,w=out.width,h=out.height
+ const scale=Math.min(w/img.width,h/img.height)*logo.size/100
+ const width=img.width*scale,height=img.height*scale
+ g.save()
+ g.globalCompositeOperation='source-over'
+ g.imageSmoothingQuality='high'
+ g.globalAlpha=logo.alpha/100
+ g.drawImage(img,(w-width)*logo.x,(h-height)*logo.y,width,height)
+ g.restore()
+}
+function logoTools(form){
+ const area=document.createElement('div')
+ area.id='logoTools'
+ area.innerHTML=`<label id="logoToggle"><input type="checkbox" id="logoEnabled">Exportar com logo</label>
+ <div id="logoPanel" hidden>
+ <label>Arquivo do logo<input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <p id="logoMessage" role="status"></p>
+ <div id="logoConfig" hidden>
+ <canvas id="logoCanvas" aria-label="Arraste o logo sobre a foto"></canvas>
+ <p>Arraste o logo na prévia ou escolha a posição.</p>
+ <label>Posição<select id="logoPosition"></select></label>
+ <div class="pair">
+ <label>Tamanho <output></output><input type="range" id="logoScale" min="3" max="100"></label>
+ <label>Opacidade <output></output><input type="range" id="logoAlpha" min="1" max="100"></label>
+ </div>
+ <div class="pair" id="logoXY" hidden>
+ <label>Horizontal<input type="range" id="logoX" min="0" max="100"></label>
+ <label>Vertical<input type="range" id="logoY" min="0" max="100"></label>
+ </div></div>
+ <p id="logoScope"></p></div>`
+ form.insertBefore(area,$('folderRow'))
+ const enabled=$('logoEnabled'),file=$('logoFile'),preview=$('logoCanvas'),pos=$('logoPosition'),config=$('logoConfig'),msg=$('logoMessage')
+ const positions={tl:['Superior esquerdo',.04,.04],tr:['Superior direito',.96,.04],center:['Centro',.5,.5],bl:['Inferior esquerdo',.04,.96],br:['Inferior direito',.96,.96],custom:['Personalizada']}
+ for(const [key,[title]] of Object.entries(positions))pos.add(new Option(title,key))
+ const logo={...logoChoice}
+ let loading=false,version=0
+ function draw(){
+  if(!enabled.checked||!logo.image)return
+  config.hidden=false
+  const square=$('shape').value==='square'
+  const w=canvas.width,h=canvas.height,short=Math.min(w,h),a=square?short:w,b=square?short:h
+  const scale=Math.min(1,800/a,480/b)
+  preview.width=Math.max(1,Math.round(a*scale));preview.height=Math.max(1,Math.round(b*scale))
+  preview.getContext('2d').drawImage(canvas,(w-a)/2,(h-b)/2,a,b,0,0,preview.width,preview.height)
+  stampLogo(preview,logo)
+  pos.value=logo.position
+  $('logoXY').hidden=logo.position!=='custom'
+  $('logoX').value=logo.x*100;$('logoY').value=logo.y*100
+  logoChoice={...logo}
+ }
+ function updateScope(){
+  $('logoScope').textContent=$('scope').value==='all'?'O logo será aplicado a todas as fotos da coleção.':'Para aplicar em todas, selecione “Coleção inteira” em Fotos.'
+ }
+ for(const [id,prop] of [['logoScale','size'],['logoAlpha','alpha']]){
+  const range=$(id)
+  range.value=logo[prop]
+  range.oninput=()=>{logo[prop]=Number(range.value);range.previousElementSibling.value=range.value+'%';draw()}
+  range.oninput()
+ }
+ $('logoX').oninput=$('logoY').oninput=()=>{logo.x=$('logoX').value/100;logo.y=$('logoY').value/100;draw()}
+ pos.onchange=()=>{
+  logo.position=pos.value
+  if(pos.value!=='custom')[,logo.x,logo.y]=positions[pos.value]
+  draw()
+ }
+ enabled.onchange=()=>{$('logoPanel').hidden=!enabled.checked;updateScope();draw()}
+ $('shape').addEventListener('change',draw)
+ $('scope').addEventListener('change',updateScope)
+ file.onchange=async()=>{
+  const f=file.files[0]
+  if(!f)return
+  const token=++version
+  loading=true;config.hidden=true;logo.image=null;msg.textContent='Carregando…'
+  try{
+   if(!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error()
+   const image=await decode(f)
+   if(token!==version||!form.isConnected){image.close?.();return}
+   logo.image=image;msg.textContent='';draw()
+  }catch{if(token===version)msg.textContent='Escolha um logo PNG, JPEG ou WebP válido.'}
+  finally{if(token===version)loading=false}
+ }
+ let drag=null
+ function move(e){
+  if(drag?.id!==e.pointerId)return
+  const rect=preview.getBoundingClientRect()
+  const scale=Math.min(rect.width/logo.image.width,rect.height/logo.image.height)*logo.size/100
+  const x=rect.width-scale*logo.image.width,y=rect.height-scale*logo.image.height
+  logo.position='custom'
+  logo.x=x>0?clamp(drag.x+(e.clientX-drag.left)/x):.5
+  logo.y=y>0?clamp(drag.y+(e.clientY-drag.top)/y):.5
+  draw()
+ }
+ preview.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return
+  preview.setPointerCapture(e.pointerId)
+  drag={id:e.pointerId,x:logo.x,y:logo.y,left:e.clientX,top:e.clientY}
+ }
+ preview.onpointermove=move
+ preview.onpointerup=e=>{move(e);drag=null}
+ preview.onpointercancel=()=>{drag=null}
+ return ()=>{
+  if(!enabled.checked)return null
+  if(loading||!logo.image){
+   msg.textContent=loading?'Aguarde o carregamento do logo.':'Selecione um arquivo de logo antes de exportar.'
+   file.focus();return false
+  }
+  return {...logo}
+ }
 }

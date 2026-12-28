@@ -396,3 +396,25 @@ body:has(main.maskEditing) #bar :is(#left,#right){display:none}
  .maskEditing #options select{flex-basis:40%}
  .maskEditing #options:has(input[type=color]) select{flex-basis:34%}
 }
+
+#skinPanel{display:grid;gap:10px;padding:11px 0;border-block:1px solid var(--line)}
+#skinPanel strong{font-size:13px;font-weight:500}
+#skinPanel .row{gap:4px}
+#skinPanel button{padding:9px 3px;font-size:12px;flex:1;background:var(--key);color:var(--ink);border-radius:6px}
+#skinPanel button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#skinPanel label[hidden]{display:none}
+#skinPanel #healTool{font-size:13px}
+#logoTools{border-block:1px solid #fff2;padding:12px 0}
+#exportForm #logoToggle{display:flex;align-items:center;gap:9px;cursor:pointer;color:white;font-size:14px}
+#exportForm #logoEnabled{width:17px;height:17px;margin:0;accent-color:#ff9756}
+#logoPanel,#logoConfig{display:grid;gap:10px;min-width:0}
+#logoPanel{padding-top:12px}
+#logoPanel p{color:#bbb;overflow-wrap:anywhere}
+#logoMessage:empty{display:none}
+#logoPanel .pair label{display:block}
+#logoPanel input[type=range]{background:#ffffff40;height:4px;margin:13px 0 8px}
+#logoPanel output{float:right}
+#logoCanvas{max-width:100%;max-height:220px;width:auto;height:auto;justify-self:center;display:block;touch-action:none;cursor:move}
+#exportForm #logoFile{font-size:13px;padding:0}
+#logoFile::file-selector-button{border:none;background:#353538;color:white;padding:9px 12px;border-radius:7px;cursor:pointer}
+@media(max-width:820px){#skinPanel{order:-1}#sliders{padding-bottom:24px}}

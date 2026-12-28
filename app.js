@@ -14,7 +14,7 @@ function icons(){document.querySelectorAll('[data-i]').forEach(b=>{b.insertAdjac
 function show(title,html=''){modal.querySelector('h2').textContent=title;article.innerHTML=html;modal.showModal()}
 let timer
 function notify(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').style.display='block';timer=setTimeout(()=>$('toast').style.display='none',3300)}
-const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração'},Detalhe:{sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
+const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração'},Detalhe:{texture:'Textura',clarity:'Clareza',haze:'Desembaçar',sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
 function clean(){return {auto:false,preset:'Original',...Object.fromEntries(Object.values(groups).flatMap(g=>Object.keys(g).map(k=>[k,k==='mix'?100:0])))}}
 const item=(file,name)=>({file,name,s:clean(),rot:0})
 let photos=['Aurora','Brisa','Sol','Sombra','Âmbar'].map((n,i)=>item(i+'.webp',n+' 0'+(i+1)+'.webp')),index=0,current=photos[0],tab='Luz',pic=null,ev=0,before=false,seq=0,frame
@@ -123,6 +123,35 @@ function paint(){
  })}
 function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
+function skinControls(s){
+ const box=document.createElement('div'),title=document.createElement('strong'),row=document.createElement('div')
+ box.id='skinPanel';title.textContent='Tratamento de pele';row.className='row'
+ const control=document.createElement('label')
+ control.innerHTML='<span class="row">Intensidade <output></output></span><input type="range" aria-label="Intensidade da pele" min="0" max="100">'
+ const input=control.lastChild
+ function sync(){
+  const level=s.skin?.level||'off'
+  for(const b of row.children)b.setAttribute('aria-pressed',b.dataset.level===level)
+  control.hidden=level==='off'
+  input.value=s.skin?.[level]??0
+  input.style.setProperty('--p',input.value+'%')
+  control.querySelector('output').value=input.value+'%'
+ }
+ for(const [level,name,value] of [['off','Off',0],['easy','Easy',28],['medium','Médio',55],['hard','Hard',82]]){
+  const b=button(row,name,()=>{
+   s.skin??={}
+   s.skin.level=level
+   s.skin[level]??=value
+   sync();change()
+  })
+  b.dataset.level=level
+ }
+ input.oninput=()=>{s.skin[s.skin.level]=Number(input.value);sync();change()}
+ box.append(title,row,control)
+ const spot=button(box,'Remover manchas',()=>focusMode(true,'heal'))
+ spot.id='healTool'
+ $('sliders').append(box);sync()
+}
 function controls(){
  $('lightTools').hidden=tab!=='Luz'
  updateReset();renderPresets()
@@ -132,10 +161,11 @@ function controls(){
  $('sliders').replaceChildren()
  for(let [k,title] of Object.entries(groups[tab])){
  let l=document.createElement('label');l.innerHTML='<span class="row">'+title+'<output></output></span><input type="range" aria-label="'+title+'">'
- let input=l.lastChild;input.min=['mix','sharp','vignette'].includes(k)?0:-100;input.max=100;input.value=current.s[k]
+ let input=l.lastChild;input.min=['mix','sharp','vignette'].includes(k)?0:-100;input.max=100;input.value=current.s[k]??0
  function update(){let v=+input.value;l.querySelector('output').value=k==='exposure'?(v/50).toFixed(2)+' EV':v+(k==='mix'?'%':'');input.style.setProperty('--p',(v-input.min)/(100-input.min)*100+'%')}
  input.oninput=()=>{current.s[k]=+input.value;update();change()};input.ondblclick=()=>{input.value=clean()[k];input.oninput()};update();$('sliders').append(l)
  }
+ if(tab==='Detalhe')skinControls(current.s)
  if(tab==='Cor'||tab==='Luz')advancedColor()
 }
 let cache=new Map(),queue=[],active=0
@@ -190,7 +220,7 @@ function commitCatalog(next){
 }
 function settingsFor(n,previous){
  const recipe=recipes.get(n)
- if(recipe)return structuredClone(recipe.settings)
+ if(recipe)return {...structuredClone(recipe.settings),spots:previous.spots}
  const next={...previous,preset:n,mix:100}
  delete next.basePreset
  return next
@@ -268,6 +298,7 @@ function folderForm(only=false){
    if(['Original','Off',...Object.values(names),...customNames()].some(k=>k.toLowerCase()===name.toLowerCase()))return fail('Esse nome já está em uso.')
    const id='recipe-'+crypto.randomUUID()
    const settings=structuredClone(current.s)
+   delete settings.spots
    settings.basePreset=settings.basePreset||settings.preset
    settings.preset=id
    entry={name,id,settings,folder}
@@ -392,7 +423,13 @@ function loadFiles(files){
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
 function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. Remover reflexos atenua brilhos localizados automaticamente. Áreas totalmente brancas não contêm detalhes recuperáveis. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
-function rotate(){resetHistory.delete(current.s);current.rot=(current.rot+1)%4;openPhoto(index)}
+function rotate(turns=1){
+ if(typeof turns!=='number')turns=1
+ resetHistory.delete(current.s)
+ for(let i=0;i<turns;i++)for(const pt of current.s.spots||[])[pt.x,pt.y]=[1-pt.y,pt.x]
+ current.rot=(current.rot+turns)%4
+ openPhoto(index)
+}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('glare').onclick=()=>{
@@ -435,7 +472,7 @@ $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncCompari
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('rotatePhoto').onclick=rotate
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush});scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
+$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush,spots:p.s.spots});controls();scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
 window.onkeydown=e=>{if(modal.open)return
  if(e.key==='Escape'&&!palette.hidden){showPalette(false);$('bgToggle').focus();return}
