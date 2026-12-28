@@ -7,7 +7,7 @@ copy:'M9 9h12v12H9zM5 15H3V3h12v2',save:'M12 2v13m-5-5 5 5 5-5M3 15v4q0 2 2 2h14
 compare:'M12 2v20M9 5H5q-2 0-2 2v10q0 2 2 2h4M15 5h4q2 0 2 2v10q0 2-2 2h-4',
 expand:'M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6',zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M7 10h6m-3-3v6',
 arrow:'M4 12h16m-6-6 6 6-6 6',photo:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M3 16l5-5 5 5 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
-grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',rotate:'M4 8V3m0 5h5M4 8a9 9 0 1 1 0 9M9 10h6v6H9z',star:'M12 2l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'}
+grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',rotate:'M20 8V3m0 5h-5M20 8a9 9 0 1 0 0 9M9 10h6v6H9z',star:'M12 2l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'}
 function button(parent,name,fn,on=false){let b=document.createElement('button');b.textContent=name;b.onclick=fn;if(on)b.className='on';parent.append(b);return b}
 function icons(){document.querySelectorAll('[data-i]').forEach(b=>{b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[b.dataset.i]+'"/></svg>');b.removeAttribute('data-i')})}
 function show(title,html=''){modal.querySelector('h2').textContent=title;article.innerHTML=html;modal.showModal()}
@@ -392,7 +392,7 @@ $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
 function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. Remover reflexos atenua brilhos localizados automaticamente. Áreas totalmente brancas não contêm detalhes recuperáveis. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){resetHistory.delete(current.s);current.rot=(current.rot+1)%4;openPhoto(index)}
-for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
+for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('glare').onclick=()=>{
  if(current.s.glare)delete current.s.glare
@@ -432,6 +432,7 @@ function resetPhoto(){
 $('reset').onclick=resetPhoto
 $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
 $('expand').onclick=()=>stage.classList.toggle('full')
+$('rotatePhoto').onclick=rotate
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
 $('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush});scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
