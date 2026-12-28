@@ -81,6 +81,7 @@ function grade(pic,s,ref,ev){
  if(s.gradient)localAdjust(pic,s.gradient)
  if(s.radial)localAdjust(pic,s.radial)
  if(s.brush)localAdjust(pic,s.brush)
+ if(s.glare)reduceGlare(pic)
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
@@ -249,5 +250,50 @@ function mapCurves(d,curves){
    if(channel===0){for(let c=0;c<3;c++)d[i+c]=lut[d[i+c]]}
    else d[i+channel-1]=lut[d[i+channel-1]]
   }
+ }
+}
+
+// Seek bright, low-chroma peaks flanked by similar, darker surfaces.
+// Opposed samples help distinguish glare streaks from a single bright edge.
+function reduceGlare({data:d,width:w,height:h}){
+ const short=Math.min(w,h)
+ if(short<5)return
+ const source=d.slice(),levels=[]
+ for(const size of [.003,.007,.015,.03,.06]){
+  const r=Math.max(1,Math.round(short*size))
+  if(levels.at(-1)?.r===r)continue
+  const diag=Math.max(1,Math.round(r*.707))
+  levels.push({r,diag,steps:[r*4,r*4*w,diag*(w+1)*4,diag*(w-1)*4]})
+ }
+ function smooth(x){x=clamp(x);return x*x*(3-2*x)}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,r=source[i],g=source[i+1],b=source[i+2]
+  const l=.25*r+.65*g+.1*b
+  if(l<148||!source[i+3])continue
+  const chroma=Math.max(r,g,b)-Math.min(r,g,b)
+  const brightness=smooth((l-148)/98)*(1-smooth((chroma-24)/100))
+  if(!brightness)continue
+  let total=0,red=0,green=0,blue=0,confidence=0
+  const mx=Math.min(x,w-1-x),my=Math.min(y,h-1-y)
+  for(const {r:radius,diag,steps} of levels){
+   for(let k=0;k<4;k++){
+    if(k===0?mx<radius:k===1?my<radius:Math.min(mx,my)<diag)continue
+    const a=i-steps[k],z=i+steps[k]
+    if(!source[a+3]||!source[z+3])continue
+    const ar=source[a],ag=source[a+1],ab=source[a+2],zr=source[z],zg=source[z+1],zb=source[z+2]
+    const gap=l-Math.max(.25*ar+.65*ag+.1*ab,.25*zr+.65*zg+.1*zb)
+    if(gap<=12)continue
+    const distance=Math.abs(ar-zr)+Math.abs(ag-zg)+Math.abs(ab-zb)
+    const score=smooth((gap-12)/86)/(1+(distance/145)**2)
+    const weight=score/(1+radius/(short*.015))
+    total+=weight;confidence=Math.max(confidence,score)
+    red+=(ar+zr)*weight;green+=(ag+zg)*weight;blue+=(ab+zb)*weight
+   }
+  }
+  if(!total)continue
+  const mix=brightness*confidence*(.12+.47*total/(total+.75))
+  d[i]=r+mix*(red/(2*total)-r)
+  d[i+1]=g+mix*(green/(2*total)-g)
+  d[i+2]=b+mix*(blue/(2*total)-b)
  }
 }

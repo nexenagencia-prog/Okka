@@ -124,6 +124,7 @@ function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave()
 function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
 function controls(){
  updateReset();renderPresets()
+ $('glare').setAttribute('aria-checked',!!current.s.glare)
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
  $('tabs').replaceChildren();Object.keys(groups).forEach(n=>button($('tabs'),n,()=>{tab=n;controls()},tab===n))
  $('sliders').replaceChildren()
@@ -345,10 +346,16 @@ function loadFiles(files){
 }
 $('files').onchange=e=>{loadFiles(e.target.files);e.target.value=''}
 window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();if(!modal.open)loadFiles(e.dataTransfer.files)}
-function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
+function help(){show('Okka','<p>Importe fotos ou arraste um lote para a tela. Os originais ficam no dispositivo. Projetos e ajustes ficam neste navegador. Limpar os dados do site pode apagá-los. Guarde os originais e exporte suas edições.</p><p>Use as setas para navegar e mantenha a foto pressionada para comparar com o original. Toque no botão ao lado de Antes e arraste a linha para a direita para revelar a original, ou para a esquerda para ver a edição. Toque novamente para fechar. Em Foco, escolha presets na lista vertical. Use Máscaras para aplicar desfoque, luz e cor com degradê, elipse ou pincel ou Ângulo para nivelar o horizonte. Volte a Presets para esconder as guias. Remover reflexos atenua brilhos localizados automaticamente. Áreas totalmente brancas não contêm detalhes recuperáveis. A exposição automática é calculada por foto. Aplicar ao lote copia os ajustes de luz, cor e detalhe.</p><p>JPEG, PNG e WebP. Outros formatos dependem do navegador. Para salvar milhares de fotos, prefira Chrome no computador e escolha uma pasta vazia.</p>')}
 function rotate(){resetHistory.delete(current.s);current.rot=(current.rot+1)%4;openPhoto(index)}
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['rotate','Girar',rotate],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
+$('glare').onclick=()=>{
+ if(current.s.glare)delete current.s.glare
+ else current.s.glare=true
+ $('glare').setAttribute('aria-checked',!!current.s.glare)
+ change()
+}
 $('auto').onclick=()=>{current.s.auto=!current.s.auto;controls();change()}
 // Only pristine settings created by a reset can undo it. Never persist history.
 const resetHistory=new WeakMap()
