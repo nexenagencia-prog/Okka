@@ -17,6 +17,9 @@ function openRetouch(){
  function travel(a,b){if(!a.length)return;b.push(JSON.stringify(data));data=JSON.parse(a.pop());sync()}
  function renderRetouch(){
   frame=0
+  const enlarged=upscale&&!compare&&!detail&&!tone&&!mask
+  const scale=enlarged?Math.min(uw/ow,2880/Math.max(w,h)):1
+  if(view.width!==Math.round(w*scale)||view.height!==Math.round(h*scale)){view.width=Math.round(w*scale);view.height=Math.round(h*scale)}
   if(compare&&!detail&&!tone){g.putImageData(base,0,0);return}
   const result=retouchPortrait(new ImageData(base.data.slice(),w,h),compare?{}:data,cache)
   if(tone)result.data.set(blurRGB(result.data,w,h,Math.max(2,Math.round(Math.min(w,h)*.012))))
@@ -31,7 +34,8 @@ function openRetouch(){
    const m=portraitMap(layer(),cache.detail||base.data,w,h),d=result.data
    for(let i=0;i<m.length;i++)if(m[i]){const a=m[i]/400;d[i*4]+=a*(190-d[i*4]);d[i*4+1]*=1-a;d[i*4+2]+=a*(255-d[i*4+2])}
   }
-  g.putImageData(result,0,0)
+  if(enlarged)drawEnhanced(view,result)
+  else g.putImageData(result,0,0)
  }
  function paintSoon(){if(!frame)frame=requestAnimationFrame(renderRetouch)}
  function fit(){
@@ -102,27 +106,21 @@ function openRetouch(){
  const info=q('.proStatus')
  const possible=uw>ow&&uh>oh
  if(uw!==ow*2||uh!==oh*2)btn("upscale").textContent="Upscale"
- info.textContent=possible?'PNG · '+ow+' × '+oh+' → '+uw+' × '+uh:'Limite de 6000 px atingido. Use a exportação original.'
- btn('upscale').disabled=!possible
- btn('upscale').title='Baixar cópia ampliada com os ajustes atuais'
- btn('upscale').onclick=async()=>{
-  const b=btn('upscale')
-  b.disabled=true;info.textContent='Preparando cópia ampliada…'
-  let worker
-  try{
-   const s=structuredClone(photo.s)
-   s.retouch=structuredClone(Object.fromEntries(Object.entries(data).filter(([,l])=>l.strokes.length)))
-   worker=new Worker('engine.js')
-   const blob=await render({...photo,s},worker,{kind:'enlarge',png:true})
-   if(!dialog.open)return
-   download(blob,photo.name.replace(/\.[^.]+$/,'')+'-NEO1-'+uw+'x'+uh+'.png')
-   info.textContent='Download solicitado · PNG '+uw+' × '+uh
-  }catch(err){console.error(err);info.textContent='Falha na ampliação. Confira a memória do dispositivo.'}
-  finally{worker?.terminate();b.disabled=false}
+ let upscale=possible&&!!photo.s.upscale
+ function showUpscale(){
+  btn('upscale').disabled=!possible
+  btn('upscale').setAttribute('aria-pressed',upscale)
+  btn('upscale').title='Melhorar definição e ampliar a prévia'
+  info.textContent=possible?(upscale?'Ativo · '+uw+' × '+uh+' px · Salve em Exportar':ow+' × '+oh+' → '+uw+' × '+uh+' px'):'Limite de 6000 px atingido.'
+ }
+ showUpscale()
+ btn('upscale').onclick=()=>{
+  upscale=!upscale;compare=detail=mask=tone=false
+  showUpscale();sync()
  }
  btn('tone').onclick=()=>{tone=!tone;detail=mask=false;sync()}
  btn('detail').onclick=()=>{tone=false;detail=!detail;mask=false;sync()}
- btn('pixel').onclick=()=>{zoom=1/(devicePixelRatio*Math.min(area.clientWidth/w,area.clientHeight/h));fit()}
+ btn('pixel').onclick=()=>{zoom=view.width/w/(devicePixelRatio*Math.min(area.clientWidth/w,area.clientHeight/h));fit()}
  btn('mask').onclick=()=>{tone=detail=false;mask=!mask;compare=false;sync()}
  btn('compare').onclick=()=>{compare=!compare;sync()}
  btn('undo').onclick=()=>travel(history,again)
@@ -162,6 +160,7 @@ function openRetouch(){
  }
  function commit(){
   if(photo!==current)return
+  if(upscale)photo.s.upscale=true;else delete photo.s.upscale
   const layers=Object.fromEntries(Object.entries(data).filter(([,l])=>l.strokes.length))
   if(Object.keys(layers).length)photo.s.retouch=layers
   else delete photo.s.retouch

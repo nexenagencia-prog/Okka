@@ -136,7 +136,7 @@ function measure(im){
 }
 function adaptive(master,p,a,b,opts){
  const s=structuredClone(master.s)
- for(const key of ['angle','crop','spots','radial','gradient','brush','portrait','zones','retouch'])s[key]=p.s[key]
+ for(const key of ['angle','crop','spots','radial','gradient','brush','portrait','zones','retouch','upscale'])s[key]=p.s[key]
  const add=(k,v)=>s[k]=clamp(Math.round(s[k]+v),-100,100)
  if(opts.light){
  const delta=a.mid-b.mid

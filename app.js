@@ -120,10 +120,13 @@ function paint(){
  if(!pic)return
  let s=current.s
  if(!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
- ctx.putImageData(edited,0,0);drawHistogram(edited);film.live(current,canvas);liveTile();drawGuides()
+ const scale=s.upscale?Math.min(2,2880/Math.max(pic.width,pic.height)):1
+ if(canvas.width!==Math.round(pic.width*scale)||canvas.height!==Math.round(pic.height*scale)){
+ canvas.width=Math.round(pic.width*scale);canvas.height=Math.round(pic.height*scale);fitFrame()}
+ if(s.upscale)drawEnhanced(canvas,edited);else ctx.putImageData(edited,0,0);drawHistogram(edited);film.live(current,canvas);liveTile();drawGuides()
  })}
 function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
-function setStyle(n){current.s={...settingsFor(n,current.s),crop:current.s.crop};if(pic)reframe();controls();change();refreshFocus()}
+function setStyle(n){current.s={...settingsFor(n,current.s),crop:current.s.crop,upscale:current.s.upscale};if(pic)reframe();controls();change();refreshFocus()}
 function skinControls(s){
  const box=document.createElement('div'),title=document.createElement('strong'),row=document.createElement('div')
  box.id='skinPanel';title.textContent='Tratamento de pele';row.className='row'
@@ -393,7 +396,7 @@ function folderForm(only=false){
    const id='recipe-'+crypto.randomUUID()
    const settings=structuredClone(current.s)
    delete settings.spots
-   delete settings.retouch
+   delete settings.retouch;delete settings.upscale
    settings.basePreset=settings.basePreset||settings.preset
    settings.preset=id
    entry={name,id,settings,folder}

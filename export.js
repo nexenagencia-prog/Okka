@@ -33,7 +33,7 @@ async function render(p,worker,{kind='extreme',square=false,logo=null,png=false}
   const [w,h]=outputDimensions(out.width,out.height,kind,false)
   const scaled=document.createElement('canvas');scaled.width=w;scaled.height=h
   const g=scaled.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(out,0,0,w,h)
-  if(png)sharpenUpscale(g,w,h)
+  sharpenUpscale(g,w,h)
   out=scaled
  }
  if(logo)stampLogo(out,logo)
@@ -74,11 +74,13 @@ function exportMenu(){
  const [,,w,h]=bounds(...$("format").textContent.split(" × ").map(Number),current.s.crop)
  field.value=folderSafe(project?.name||'NEO1')
  for(const [k,[title]] of Object.entries(outputSizes))q.add(new Option(title,k))
- q.value='extreme'
+ q.value=current.s.upscale?'enlarge':'extreme'
+ dest.add(new Option('Baixar PNG','png'))
  if(native)dest.add(new Option('Nova pasta no dispositivo','dir'))
  dest.add(new Option('Pasta em ZIP','zip'))
  dest.add(new Option('Baixar JPEG','one'))
  if(navigator.share)dest.add(new Option('Compartilhar foto','share'))
+ dest.value=current.s.upscale?'png':native?'dir':'zip'
  const selectedLogo=logoTools(form)
  const submit=button(form,'Exportar',async()=>{
   const logo=selectedLogo()
@@ -99,19 +101,19 @@ function exportMenu(){
     return
    }
   }
-  if(submit.isConnected&&modal.open)batch(list,target,dir,{folder,kind,square,logo})
+  if(submit.isConnected&&modal.open)batch(list,target==='png'?'one':target,dir,{folder,kind,square,logo,png:target==='png'})
  },true)
  function update(){
   const all=$('scope').value==='all',square=$('shape').value==='square'
-  for(const option of dest.options)option.disabled=all&&['one','share'].includes(option.value)
+  for(const option of dest.options)option.disabled=all&&['one','share','png'].includes(option.value)
   if(dest.selectedOptions[0].disabled)dest.selectedIndex=0
   const eligible=(square?Math.min(w,h):Math.max(w,h))>=3840
   q.options[3].disabled=!all&&!eligible
   if(q.value==='uhd'&&q.options[3].disabled)q.value='extreme'
   const dims=outputDimensions(w,h,q.value,square)
-  $('sizeHint').textContent='JPEG · '+(all?'Foto atual · ':'')+(w&&h?dims.join(' × ')+' px':'Dimensões da imagem')+(square?' · Corte central':'')+(all?' · Cada foto mantém seu limite de resolução.':!eligible?' · Resolução insuficiente para 4K.':'')
-  $('folderRow').hidden=['one','share'].includes(dest.value)
-  $('destHint').textContent=({dir:'Escolha onde criar a pasta. Se o nome já existir, será adicionada uma numeração.',zip:'Extraia o ZIP no dispositivo para abrir a pasta com as fotos.',one:'O arquivo vai para os downloads do navegador.',share:'Escolha o aplicativo depois de preparar a foto.'})[dest.value]
+  $('sizeHint').textContent=(dest.value==='png'?'PNG · ':'JPEG · ')+(all?'Foto atual · ':'')+(w&&h?dims.join(' × ')+' px':'Dimensões da imagem')+(square?' · Corte central':'')+(all?' · Cada foto mantém seu limite de resolução.':q.value==='enlarge'?' · Ampliação com ajuste de nitidez':!eligible?' · Resolução insuficiente para 4K.':'')
+  $('folderRow').hidden=['one','share','png'].includes(dest.value)
+  $('destHint').textContent=({png:'Uma cópia sem compressão com perdas.',dir:'Escolha onde criar a pasta. Se o nome já existir, será adicionada uma numeração.',zip:'Extraia o ZIP no dispositivo para abrir a pasta com as fotos.',one:'O arquivo vai para os downloads do navegador.',share:'Escolha o aplicativo depois de preparar a foto.'})[dest.value]
   submit.textContent=dest.value==='dir'?'Escolher local e exportar':dest.value==='zip'?'Preparar ZIP':'Exportar'
  }
  form.onchange=update;update();modal.scrollTop=0
@@ -131,7 +133,7 @@ async function batch(list,mode,dir,opts){
  })}
  try{
  for(let i=0;i<list.length&&!cancel;i++){
- let p=list[i],name=String(i+1).padStart(5,'0')+'-Okka-'+p.name.replace(/\.[^.]*$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,96)+'.jpg'
+ let p=list[i],name=String(i+1).padStart(5,'0')+'-NEO1-'+p.name.replace(/\.[^.]*$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,96)+(opts.png?'.png':'.jpg')
  $('status').textContent=(i+1)+' de '+list.length+' · '+p.name
  let b
  try{b=await render(p,worker,opts)}catch{failed++;continue}
@@ -286,4 +288,14 @@ function sharpenUpscale(ctx,w,h){
   }
   ctx.putImageData(block,0,y-top,0,top,w,n)
  }
+}
+
+function drawEnhanced(out,data){
+ const tmp=document.createElement('canvas')
+ tmp.width=data.width;tmp.height=data.height;tmp.getContext('2d').putImageData(data,0,0)
+ const g=out.getContext('2d')
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
+ g.drawImage(tmp,0,0,out.width,out.height)
+ sharpenUpscale(g,out.width,out.height)
+ tmp.width=1
 }

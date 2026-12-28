@@ -96,7 +96,7 @@ function write(meta,files=[]){
  })
 }
 function snapshot(p,list,n){
- return {...p,updated:Date.now(),index:n,items:list.map(({file,...rest})=>rest)}
+ return {...p,updated:Date.now(),index:n,items:list.map(({file,...rest})=>({...rest,bytes:file?.size??rest.bytes??0}))}
 }
 function scheduleSave(){
  if(!project||!db)return
@@ -116,17 +116,20 @@ window.addEventListener('pagehide',()=>{if(saveTimer)flush()})
 function activate(p,list,n){
  if(typeof resetStudio==="function")resetStudio()
  project={id:p.id,name:p.name};photos=list
- $('projects').textContent=p.name;$('projects').title=p.name+' · Projetos'
+ $('folderName').textContent=p.name;$('folderName').title=p.name;$('projects').title='Galeria · '+p.name
  try{localStorage.okkaLast=p.id}catch{}
  cache.clear();openPhoto(n)
 }
-async function restore(p){
+async function loadFolderFiles(p){
  const list=await Promise.all(p.items.map(async entry=>{
   const file=await read('files',entry.key)
   if(!file)throw Error()
   return {...entry,file}
  }))
- activate(p,list,p.index)
+ return list
+}
+async function restore(p){
+ activate(p,await loadFolderFiles(p),p.index)
 }
 function projectImport(batch){
  if(!db){
@@ -134,20 +137,28 @@ function projectImport(batch){
   button(article,'Continuar sem salvar',()=>{modal.close();photos=batch;openPhoto(0)})
   return
  }
- show('Novo projeto','<label for="projectName">Nome do projeto</label><input id="projectName" maxlength="90" autocomplete="off"><p id="summary"></p><p class="note">As fotos e os ajustes ficam neste navegador e podem ser perdidos se você limpar os dados do site.</p><div id="problem" role="alert"></div>')
- const field=$('projectName')
+ show('Salvar na Galeria','<label for="destFolder">Pasta de destino</label><select id="destFolder"><option value="">Nova pasta</option></select><label for="projectName">Nome da pasta</label><input id="projectName" maxlength="90" autocomplete="off"><p id="summary"></p><p class="note">As fotos e os ajustes ficam neste navegador e podem ser perdidos se você limpar os dados do site.</p><div id="problem" role="alert"></div>')
+ const field=$('projectName'),dest=$('destFolder')
  field.value=batch[0].name.replace(/\.[^.]+$/,'').slice(0,90)
  $('summary').textContent=batch.length===1?'1 foto selecionada':batch.length+' fotos selecionadas'
  for(const p of batch)p.key=crypto.randomUUID()
  async function saveBatch(append){
   if(!append&&!field.value.trim()){field.focus();return}
-  const p=append?project:{id:crypto.randomUUID(),name:field.value.trim()}
-  const list=append?photos.concat(batch):batch,n=append?photos.length:0
+  const destId=dest.value
+  let p={id:crypto.randomUUID(),name:field.value.trim()}
+  let list=batch,n=0
   article.querySelectorAll('button').forEach(b=>b.disabled=true)
   $('problem').textContent='Salvando fotos…'
   try{
    if(project&&await flush()===false)throw Error()
-   await write(snapshot(p,list,n),batch)
+   if(append){
+    p=await read('projects',destId)
+    if(!p)throw Error()
+    const earlier=await loadFolderFiles(p)
+    n=earlier.length;list=earlier.concat(batch)
+   }
+   if(!field.isConnected||!modal.open)return
+   await write(snapshot({id:p.id,name:p.name},list,n),batch)
    activate(p,list,n);modal.close()
   }catch{
    if(field.isConnected){
@@ -156,24 +167,18 @@ function projectImport(batch){
    }
   }
  }
- const create=button(article,'Criar projeto e importar',()=>saveBatch(false),true)
- if(project)button(article,'Adicionar a '+project.name,()=>saveBatch(true))
+ const create=button(article,'Criar pasta e importar',()=>saveBatch(!!dest.value),true)
+ dest.onchange=()=>{
+  field.hidden=!!dest.value
+  field.previousElementSibling.hidden=false
+  field.style.display=dest.value?'none':''
+  field.previousElementSibling.style.display=dest.value?'none':''
+  create.textContent=dest.value?'Adicionar à pasta':'Criar pasta e importar'
+ }
+ if(project)dest.add(new Option(project.name+' · atual',project.id))
+ read('projects').then(list=>{for(const f of list)if(f.id!==project?.id)dest.add(new Option(f.name,f.id))}).catch(()=>{})
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)create.click()}
  field.select()
-}
-$('projects').onclick=async()=>{
- show('Projetos','<p class="note">Salvos neste navegador</p>')
- button(article,'＋ Importar fotos',()=>{modal.close();importFiles()},true)
- if(!db)return
- try{
-  if(project&&await flush()===false)return
-  const all=await read('projects')
-  for(const p of all.sort((a,b)=>b.updated-a.updated)){
-   button(article,p.name+' · '+p.items.length+(p.items.length===1?' foto':' fotos')+' · '+new Date(p.updated).toLocaleString('pt-BR'),async()=>{
-    try{await restore(p);modal.close()}catch{notify('Não foi possível abrir o projeto.')}
-   },project?.id===p.id)
-  }
- }catch{notify('Não foi possível consultar os projetos.')}
 }
 async function initProjects(){
  try{
@@ -184,7 +189,7 @@ async function initProjects(){
   })
   const id=localStorage.okkaLast
   if(id){const p=await read('projects',id);if(p)return await restore(p)}
- }catch{notify(db?'Abra seu trabalho em Projetos.':'Armazenamento local indisponível.')}
+ }catch{notify(db?'Abra seu trabalho na Galeria.':'Armazenamento local indisponível.')}
  openPhoto(0)
 }
 initProjects()
