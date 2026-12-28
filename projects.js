@@ -50,6 +50,13 @@ function wideEdit(on){
  wideBtn.lastElementChild.textContent=on?'Voltar':'Editar'
  togglePanels();fitFrame()
 }
+const cropShortcut=button(wideBtn.parentElement,'',()=>$('cropper').click())
+cropShortcut.id='cropShortcut'
+cropShortcut.title='Recortar'
+cropShortcut.setAttribute('aria-label','Recortar')
+cropShortcut.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h1m5 0h7a2 2 0 0 1 2 2v7m0 5v1"/></svg>'
+wideBtn.before(cropShortcut)
+wideBtn.firstElementChild.innerHTML='<path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H9Zm0 0v16m4-9 5-4m-4 0h4v4"/>'
 wideBtn.onclick=()=>wideEdit(!main.classList.contains('wide'))
 function togglePanels(){
  for(const side of ['left','right']){
@@ -63,7 +70,7 @@ function togglePanels(){
  }
 }
 function positionArrows(){
- if(!desktop.matches)wideEdit(false)
+
  if(desktop.matches)mat.append($('left'),$('right'))
  else{$('bar').prepend($('left'));$('bar').append($('right'))}
  togglePanels();fitFrame()
@@ -205,3 +212,11 @@ async function initProjects(){
  openPhoto(0)
 }
 initProjects()
+
+const sideEdit=button($('edit').firstElementChild,'Ao lado',()=>{
+ const lateral=main.classList.toggle('sideEdit')
+ sideEdit.textContent=lateral?'Abaixo':'Ao lado'
+ sideEdit.setAttribute('aria-pressed',lateral)
+})
+sideEdit.id='sideEdit'
+sideEdit.title='Mudar posição dos ajustes'

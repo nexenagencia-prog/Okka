@@ -88,7 +88,7 @@ function sliderLab(box,label,o,key,min,max,step,draw){
  box.append(row)
 }
 $('cropper').onclick=async()=>{
- const p=current,box=lab('Recorte e perspectiva','<canvas></canvas><select aria-label="Proporção"></select><div class="pair2"><input id="cw" type="number" min="1" placeholder="Largura"><input id="ch" type="number" min="1" placeholder="Altura"></div><label>Espelhar horizontalmente<input id="flipX" type="checkbox"></label><label>Espelhar verticalmente<input id="flipY" type="checkbox"></label>')
+ const p=current,box=lab('Recortar','<canvas></canvas><select aria-label="Proporção"></select><div class="pair2"><input id="cw" type="number" min="1" placeholder="Largura"><input id="ch" type="number" min="1" placeholder="Altura"></div><label>Espelhar horizontalmente<input id="flipX" type="checkbox"></label><label>Espelhar verticalmente<input id="flipY" type="checkbox"></label>')
  let src
  try{src=surface(await decode(p.file),p.rot,680)}catch{modal.close();return notify('Não foi possível ler a imagem')}
  if(!box.isConnected||!modal.open)return
@@ -97,7 +97,19 @@ $('cropper').onclick=async()=>{
  const [a,b]=name.split(':').map(Number)
  sel.add(new Option(name,name==='Livre'?-1:a/b||0))}
  sel.value=String(o.r);if(!sel.value)sel.value='-1'
+ box.classList.add('cropLab')
+ const ratios=document.createElement('div')
+ ratios.className='ratios'
+ ratios.id='ratioGrid'
+ ratios.setAttribute('role','group')
+ ratios.setAttribute('aria-label','Proporção')
+ sel.hidden=true
+ for(const opt of sel.options){
+  button(ratios,opt.text,()=>{sel.value=opt.value;sel.onchange()})
+ }
+ box.prepend(ratios)
  function draw(){
+ for(const [i,b] of Array.from(ratios.children).entries())b.setAttribute('aria-pressed',i===sel.selectedIndex)
  $('cw').parentElement.hidden=sel.value!='-1'
  $('cw').parentElement.style.display=sel.value=='-1'?'flex':'none'
  const a=framed(src,{rot:0,s:{crop:o,angle:o.angle}},680)
@@ -113,10 +125,19 @@ $('cropper').onclick=async()=>{
  const [,,w,h]=bounds(src.width,src.height,o)
  o.x=clamp(o.x-e.movementX/dest.clientWidth*w/Math.max(1,src.width-w))
  o.y=clamp(o.y-e.movementY/dest.clientHeight*h/Math.max(1,src.height-h));draw()}}
- for(const a of [['Zoom','zoom',1,5,.01],['Endireitar','angle',-45,45,.1],['Vertical','pitch',-50,50,1],['Horizontal','yaw',-50,50,1]])sliderLab(box,...a,draw)
- button(box,'Aplicar recorte',()=>{const {angle,...crop}=o;p.s.crop=crop;p.s.angle=angle;modal.close();openPhoto(index)},true)
- button(box,'Restaurar enquadramento',()=>{delete p.s.crop;p.s.angle=0;modal.close();openPhoto(index)})
- button(box,'Cancelar',()=>modal.close());draw()
+ for(const a of [['Zoom','zoom',1,5,.01],['Endireitar','angle',-45,45,.1],['Vertical','pitch',-50,50,1],['Horizontal','yaw',-50,50,1]])sliderLab(box,a[0],o,...a.slice(1),draw)
+ const more=document.createElement('details')
+ more.innerHTML='<summary>Endireitar, espelhar e ajustar perspectiva</summary>'
+ const rows=[...box.querySelectorAll('label')]
+ const zoom=rows.splice(2,1)[0]
+ more.append(...rows)
+ box.append(zoom,more)
+ const actions=document.createElement('div')
+ actions.className='cropActions'
+ box.append(actions)
+ button(actions,'Aplicar recorte',()=>{const {angle,...crop}=o;p.s.crop=crop;p.s.angle=angle;modal.close();openPhoto(index)},true)
+ button(actions,'Restaurar',()=>{delete p.s.crop;p.s.angle=0;modal.close();openPhoto(index)})
+ button(actions,'Cancelar',()=>modal.close());draw()
 }
 function measure(im){
  const {data:d,width:w,height:h}=im,ys=[],grid=new Float32Array(64)

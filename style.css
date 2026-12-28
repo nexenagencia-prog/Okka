@@ -449,7 +449,8 @@ aside #tiles{position:relative;align-content:start;overflow:auto;overscroll-beha
 
 /* NEO1 — vidro dos ajustes e coleções */
 #panel #edit :is(.presets,#tabs,#lightTools,#sliders),
-main.focused :is(#rail,#dock){
+main.focused :is(#rail,#dock),
+#rt .settings :is(.type,.ranges),#modal:has(.cropLab),#modal .cropLab :is(.ratios,details){
  --frost-rule:color-mix(in srgb,var(--ink) 12%,transparent);
  background:radial-gradient(ellipse farthest-corner at 78% 0%,color-mix(in srgb,var(--ink) 11%,transparent),transparent 80%),
  color-mix(in srgb,var(--surface) 81%,transparent);
@@ -488,3 +489,95 @@ main.focused #looks button.on span::before{content:"✓  "}
  main.focused #rail{border-radius:13px}
 }
 
+
+/* Controles sobre a fotografia */
+#mat #stage #overlay>div:first-child{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#mat #stage #overlay>div:first-child button{
+ display:inline-flex;align-items:center;justify-content:center;flex:none;
+ height:34px;min-width:34px;width:34px;padding:0;font-size:0;gap:0;
+ border:1px solid #ffffff20;border-radius:11px;background:#12121480;color:white
+}
+#mat #stage #overlay>div:first-child button:is(:hover,[aria-pressed=true]){background:#fffe;color:#171719}
+#mat #stage #overlay button svg,#stage>.returnArrow svg{display:block;stroke-width:1.25;width:18px;height:18px}
+#mat #stage #overlay #wideBtn{width:auto;padding:0 9px;gap:6px}
+#mat #stage #overlay #wideBtn span{font-size:12px;font-weight:400}
+#mat #stage #overlay #expand{margin-left:0}
+@container(max-width:300px){
+ #mat #stage #overlay #wideBtn span{display:none}
+ #mat #stage #overlay #wideBtn{padding:0;width:34px}
+}
+body:has(main.wide){overflow:hidden}
+body:has(main.wide) #bar,main.wide :is(nav,aside,#panel header,#panel footer,#apply,#right,#film),
+main.wide #stage #overlay #focusBtn{display:none}
+main.wide:not(.focused){
+ display:grid;position:fixed;inset:0;z-index:5;width:100%;height:100dvh;min-height:0;
+ max-width:none;padding:10px;gap:10px;grid-template:minmax(0,1fr)/clamp(250px,23vw,325px) minmax(0,1fr)
+}
+main.wide:not(.leftOff) #panel{display:flex;min-height:0;grid-area:1/1;overflow:auto}
+main.wide #edit{overflow-y:auto;min-height:0;margin:0;flex:1;gap:9px}
+main.wide #mat{display:grid;min-height:0;min-width:0;position:relative;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+main.wide #mat #stage:not(.full){width:100%;height:100%;min-height:0;order:0;--film-height:0px}
+main.wide #mat #stage:not(.zoomed) #viewport canvas{object-fit:contain}
+main.wide #mat #stage #viewport{clip-path:none}
+main.wide #mat #stage #overlay{padding:8px}
+main.wide #mat #stage #overlay #focusBtn{display:none}
+@media(max-width:599px) and (orientation:portrait){
+ main.wide:not(.focused){grid-template:minmax(0,1fr) minmax(0,39dvh)/minmax(0,1fr);padding:5px;gap:4px}
+ main.wide:not(.leftOff) #panel{grid-area:2/1}
+ main.wide #edit .expanded #quick{max-height:24dvh}
+}
+#rt .settings,#modal:has(.cropLab){--ink:#f4f4f5;--surface:#202022;color:var(--ink);color-scheme:dark}
+#rt .settings{background:#141415}
+#rt .settings .type{gap:0;padding:3px 0;grid-template-columns:1fr}
+#rt .settings .type button{background:transparent;border:0;border-radius:0;padding:9px 14px;font-weight:400}
+#rt .settings .type button+button,#rt .settings .ranges label+label{border-top:1px solid var(--frost-rule)}
+#rt .settings .type button:is(:hover,[aria-pressed=true]){background:var(--frost-rule);color:white}
+#rt .settings .type button[aria-pressed=true]::before{content:"✓";margin-right:8px}
+#rt .settings .ranges{padding:4px 12px}
+#rt .settings .ranges label{margin:0;padding:8px 0}
+#modal:has(.cropLab){padding:14px;width:min(540px,96vw);max-height:96dvh}
+#modal .cropLab{gap:10px}
+#modal .cropLab .ratios{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px;gap:2px}
+#modal .cropLab .ratios button{padding:0 2px;border:0;background:none}
+#modal .cropLab select{display:none}
+#modal .cropLab details{padding:1px 12px;font-size:13px}
+#modal .cropLab details[open]{padding-bottom:10px}
+#modal .cropLab canvas{width:auto;height:auto;max-height:36dvh;max-width:100%;border-radius:8px}
+#modal .cropActions{display:flex;gap:5px;flex-wrap:wrap}
+#modal .cropActions button{padding:6px 8px}
+#modal .lab.cropLab .ratios button:not(.on){font-size:12px;padding:0;white-space:nowrap;background:none;border:none}
+#modal .lab.cropLab .cropActions button:not(.on){padding:6px 8px}
+#sideEdit{display:none}
+main.wide #panel #edit #suite,main.wide #panel #edit #presetActions{order:2}
+main.wide #panel #edit #suite #apply{display:none}
+main.wide #mat>#left{left:0}
+main.wide #mat #stage #overlay #wideBtn span{display:inline}
+@media(max-width:599px) and (orientation:portrait){
+ main.wide #sideEdit{display:flex;font-size:12px;padding:7px}
+ main.wide.sideEdit:not(.focused){grid-template:minmax(0,1fr)/min(40vw,175px) minmax(0,1fr)}
+ main.wide.sideEdit:not(.leftOff) #panel{grid-area:1/1}
+ main.wide.sideEdit #edit h1{font-size:13px}
+ main.wide.sideEdit #edit .row{flex-wrap:wrap}
+ main.wide.sideEdit #edit :is(#suite>div,#lrActions,#tabs,#presetActions){flex-wrap:wrap}
+ main.wide.sideEdit #edit :is(#tabs,#suite,#presetActions,#lrActions,#quick) button{font-size:11px;min-width:0;padding:7px 4px}
+ main.wide.sideEdit #edit .expanded #quick button{padding-left:26px}
+ main.wide.sideEdit #edit #quick{max-height:40dvh}
+ main.wide.sideEdit #edit #sliders>label{padding-inline:7px}
+ main.wide.sideEdit #edit .presets:not(.expanded) #quick{display:none}
+ main.wide.sideEdit #edit #lightTools button{font-size:11px}
+ main.wide.sideEdit #mat #stage #overlay #wideBtn span{display:none}
+ main.wide.sideEdit #mat #overlay #photoBottom{flex-wrap:wrap}
+ main.wide.sideEdit #mat #stage>.returnArrow{top:94px}
+}
+@media(max-width:599px) and (orientation:portrait){
+ main.wide.sideEdit #edit #presetActions,main.wide.sideEdit #edit .expanded #lrActions{display:flex;flex-direction:column;align-items:stretch}
+ main.wide.sideEdit #edit :is(#presetActions,#lrActions) button{width:100%;white-space:normal;flex:auto}
+}
+#modal:has(.cropLab) article .lab.cropLab #ratioGrid button:not(.on){padding:0 1px;font-size:12px;white-space:nowrap}
+#modal:has(.cropLab) article .lab.cropLab #ratioGrid button[aria-pressed=true]:not(.on){background:#f5f5f6;color:#161616}
+@media(max-width:599px) and (orientation:portrait){
+ main.wide.sideEdit #edit .presets.expanded{flex-wrap:nowrap;min-width:0;width:100%}
+ main.wide.sideEdit #edit .expanded :is(#lrActions,#folders,#choose,#quick){min-width:0;max-width:100%}
+ main.wide.sideEdit #edit .expanded #folders{padding-inline:0}
+ main.wide.sideEdit #panel #edit .expanded #lrActions button{flex:auto;font-size:11px}
+}

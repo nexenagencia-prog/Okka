@@ -346,7 +346,7 @@ function openCollection(key){
 }
 function buildFolderStrip(){
  folderStrip.replaceChildren()
- for(const {name,id} of [{name:'Todos',id:'*'},{name:'Cinema F',id:'filmF'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
+ for(const {name,id} of [{name:'Todos',id:'*'},{name:'Cinema 08',id:'neo08'},{name:'Cinema F',id:'filmF'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
   const b=button(folderStrip,name,()=>openCollection(id))
   b.dataset.folder=id
   b.title=id==='*'?'Todos os presets':name
@@ -429,6 +429,7 @@ function renderPresets(){
   if(folder==='*')keys.push(...lrKeys.slice().reverse(),...seasonKeys,...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
   else {
    keys.length=0
+   if(folder==='neo08')keys.push(...cinema08.map(row=>row[0]))
    if(folder==='filmF')keys.push(...filmFKeys)
    if(folder==='season')keys.push(...seasonKeys)
   }
