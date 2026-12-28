@@ -248,13 +248,6 @@ body,#bar,main,#mat #stage,#mat #viewport,#mat #sourceFrame{background:var(--pap
 #bar{border-color:var(--line)}
 #backgrounds{position:relative;margin-left:auto}
 #bar #bgToggle,#bar #projects,#bar #importTop,#bar button[aria-expanded=true]{color:var(--ink);background:var(--surface);border-radius:7px}
-#bgToggle span{width:16px;height:16px;border-radius:4px;background:var(--paper);border:1px solid var(--muted)}
-#bgToggle svg{width:13px}
-#palette{position:absolute;right:0;top:calc(100% + 6px);padding:5px;width:198px;background:var(--surface);box-shadow:0 8px 28px #0004;border:1px solid var(--line);z-index:12;border-radius:10px}
-#palette button{width:100%;justify-content:flex-start;background:none;border-radius:5px}
-#palette button:before{content:'';width:18px;height:18px;border-radius:4px;background:var(--swatch);border:1px solid #8888}
-#palette button:is(:hover,[aria-pressed=true]){background:var(--key);filter:none}
-#palette button[aria-pressed=true]:after{content:'✓';margin-left:auto}
 #mat{display:contents}
 #state,#identity>svg,nav button,#panel output,#panel #apply,#tabs button{color:var(--muted)}
 #panel :is(.presets,#tabs,#sliders,#lightTools,#add,#reset),.focused :is(#rail,#dock),#mat #film{background:var(--surface);color:var(--ink);border-radius:9px}
@@ -279,7 +272,7 @@ body,#bar,main,#mat #stage,#mat #viewport,#mat #sourceFrame{background:var(--pap
  #overlay #wideBtn{display:none}
  #bar{gap:4px;padding:6px}
  #bar button{padding:0 7px}
- #bar #bgToggle{font-size:0;gap:3px}
+ #bar #bgToggle{font-size:12px}
  #bar :is(#left,#right){width:29px;flex:none}
 }
 @media(min-width:821px){
@@ -445,3 +438,10 @@ aside #tiles{position:relative;align-content:start;overflow:auto;overscroll-beha
 #mat #stage #viewport{border-radius:7px}
 #mat #stage:not(.zoomed) #viewport{clip-path:inset(var(--clipY,0px) var(--clipX,0px) round 7px)}
 #mat #stage.demo:not(.focused *) #viewport{clip-path:inset(0 round 7px)}
+.lightUI #neoBrand svg{filter:invert(1)}
+@media(max-width:380px){
+ #bar #neoBrand{flex-basis:54px!important;min-width:54px!important;width:54px!important;margin-right:0!important}
+ #bar #neoBrand svg{width:54px!important}
+ #bar{gap:2px;padding-inline:3px}
+ #bar button{padding-inline:4px;font-size:12px}
+}

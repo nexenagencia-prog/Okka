@@ -2,34 +2,25 @@ let project=null,db,saveTimer,revision=0
 const statusText=$('state')
 const desktop=matchMedia('(min-width:821px)')
 const mat=$('mat'),wideBtn=$('wideBtn')
-const backgrounds=[
- ['Okka','#111112'],['Preto','#000000'],['Cinza mais escuro','#202020'],
- ['Cinza escuro','#404040'],['Cinza médio','#808080'],['Cinza claro','#bfbfbf'],['Branco','#ffffff']
+const workspaceShades=[
+ ['Branco','#ffffff'],['Cinza claro','#bfbfbf'],['Cinza médio','#808080'],
+ ['Cinza escuro','#404040'],['Cinza mais escuro','#202020'],['Okka','#111112'],['Preto','#000000']
 ]
-const palette=$('palette')
-function background(i){
- const [title,color]=backgrounds[i]
+let workspaceIndex=-1
+function setWorkspace(i){
+ const [name,color]=workspaceShades[i]
+ workspaceIndex=i
  document.documentElement.style.setProperty('--paper',color)
- document.documentElement.classList.toggle('lightUI',i>=4)
+ document.documentElement.classList.toggle('lightUI',i<=2)
  document.querySelector('meta[name="theme-color"]').content=color
- Array.from(palette.children).forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
- $('bgToggle').title='Fundo · '+title
- try{localStorage.setItem('okka.background',title)}catch{}
+ try{localStorage.setItem('okka.background',name)}catch{}
 }
-function showPalette(open){
- palette.hidden=!open
- $('bgToggle').setAttribute('aria-expanded',open)
-}
-backgrounds.forEach(([title,c],i)=>{
- const swatch=button(palette,title,()=>{background(i);showPalette(false);$('bgToggle').focus()})
- swatch.style.setProperty('--swatch',c)
-})
-let initialShade=0
-try{initialShade=Math.max(0,backgrounds.findIndex(([title])=>title===localStorage.getItem('okka.background')))}catch{}
-background(initialShade)
-$('bgToggle').onclick=()=>showPalette(palette.hidden)
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#backgrounds'))showPalette(false)})
-document.addEventListener('focusin',e=>{if(!e.target.closest('#backgrounds'))showPalette(false)})
+try{
+ const savedShade=localStorage.getItem('okka.background')
+ const savedIndex=workspaceShades.findIndex(([name])=>name===savedShade)
+ if(savedIndex>=0)setWorkspace(savedIndex)
+}catch{}
+$('bgToggle').onclick=()=>setWorkspace((workspaceIndex+1)%workspaceShades.length)
 function fitFrame(){
  if(!desktop.matches)return
  const filmH=stage.classList.contains('hasFilm')&&!main.classList.contains('wide')?68:0
