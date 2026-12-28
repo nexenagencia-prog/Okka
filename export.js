@@ -67,7 +67,7 @@ async function newDirectory(parent,name){
  }
  throw Error('Pasta existente')
 }
-function exportMenu(){
+function exportMenu(initial){
  const native=typeof window.showDirectoryPicker==='function'
  show('Exportar','<div id="exportForm"><label>Fotos<select id="scope"><option value="one">Foto atual</option><option value="all">Coleção inteira ('+photos.length+')</option></select></label><div class="pair"><label>Qualidade<select id="quality"></select></label><label>Formato<select id="shape"><option value="keep">Proporção original</option><option value="square">Quadrado 1:1</option></select></label></div><p class="exportHint" id="sizeHint"></p><label>Salvar em<select id="target"></select></label><label id="folderRow">Nome da pasta<input id="exportFolder" maxlength="64" autocomplete="off"></label><p class="exportHint" id="destHint"></p><p id="exportError" role="alert"></p></div>')
  const form=$('exportForm'),q=$('quality'),dest=$('target'),field=$('exportFolder')
@@ -80,8 +80,9 @@ function exportMenu(){
  dest.add(new Option('Pasta em ZIP','zip'))
  dest.add(new Option('Baixar JPEG','one'))
  if(navigator.share)dest.add(new Option('Compartilhar foto','share'))
- dest.value=current.s.upscale?'png':native?'dir':'zip'
- button(form,'Salvar edição na Galeria',()=>{modal.close();$('projects').click();$('gSave').click()})
+ $('scope').value=initial==='all'?'all':'one'
+ dest.value=initial==='all'?'zip':current.s.upscale?'png':'one'
+ button(form,'Salvar edição na Galeria',()=>saveGalleryCopy($('scope').value==='one'))
  const selectedLogo=logoTools(form)
  const submit=button(form,'Exportar',async()=>{
   const logo=selectedLogo()
@@ -107,7 +108,7 @@ function exportMenu(){
  function update(){
   const all=$('scope').value==='all',square=$('shape').value==='square'
   for(const option of dest.options)option.disabled=all&&['one','share','png'].includes(option.value)
-  if(dest.selectedOptions[0].disabled)dest.selectedIndex=0
+  if(dest.selectedOptions[0].disabled)dest.value='zip'
   const eligible=(square?Math.min(w,h):Math.max(w,h))>=3840
   q.options[3].disabled=!all&&!eligible
   if(q.value==='uhd'&&q.options[3].disabled)q.value='extreme'
@@ -137,7 +138,7 @@ async function batch(list,mode,dir,opts){
  let p=list[i],name=String(i+1).padStart(5,'0')+'-NEO1-'+p.name.replace(/\.[^.]*$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,96)+(opts.png?'.png':'.jpg')
  $('status').textContent=(i+1)+' de '+list.length+' · '+p.name
  let b
- try{b=await render(p,worker,opts)}catch{failed++;continue}
+ try{b=await render(p,worker,opts.individualSize?{...opts,kind:p.s.upscale?'enlarge':'extreme'}:opts)}catch{failed++;continue}
  if(cancel)return
  if(mode==='one')download(b,name)
  if(mode==='share'){

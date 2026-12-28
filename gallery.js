@@ -5,7 +5,7 @@ function bytes(n){
  return (n/1024**unit).toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+['B','KB','MB','GB'][unit]
 }
 const dialog=document.createElement('dialog');dialog.id='gallery';dialog.setAttribute('aria-label','Galeria')
-dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Salvar edição</button><button id="gNew">＋ Nova pasta</button></div><div class="gInside"><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
+dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Salvar todas</button><button id="gNew">＋ Nova pasta</button></div><div class="gInside"><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
 document.body.append(dialog)
 let all=[],busy=false
 const msg=$('gMessage'),grid=$('gFolders')
@@ -171,11 +171,16 @@ dialog.onkeydown=e=>{
 }
 dialog.onclose=()=>{version++;album.replaceChildren();album.hidden=true;inside.hidden=false;folder=null;selected=-1;heading.textContent='Galeria';$('gSave').hidden=$('gNew').hidden=false}
 $('gNew').onclick=()=>{dialog.close();importFiles()}
-$('gSave').onclick=()=>{
- $('gForm').hidden=false;$('gName').value=project?(project.name+' · cópia').slice(0,90):'Minha edição';$('gName').select()
+let single=false
+function copyForm(one){
+ single=one
+ $('gForm').querySelector('label').textContent=one?'Pasta da cópia · 1 foto':'Pasta da coleção · '+photos.length
+
+ $('gForm').hidden=false;$('gName').value=one?(current.name.replace(/\.[^.]+$/,'').slice(0,80)+' · cópia'):project?(project.name+' · cópia').slice(0,90):'Minha edição';$('gName').select()
 }
+$('gSave').onclick=()=>copyForm(false)
 $('gCancel').onclick=()=>{$('gForm').hidden=true;msg.textContent=''}
-$('gForm').onsubmit=e=>{e.preventDefault();const name=$('gName').value.trim();if(name)perform(()=>saveFolder(name,photos,index))}
+$('gForm').onsubmit=e=>{e.preventDefault();const name=$('gName').value.trim();if(name)perform(()=>saveFolder(name,single?[current]:photos,single?0:index))}
 $('projects').onclick=()=>{
  if(busy||dialog.open)return
  dialog.showModal();dialog.scrollTop=0;grid.replaceChildren();$('gForm').hidden=true;$('gSearch').value='';$('gOrder').value='date'
@@ -185,5 +190,30 @@ $('projects').onclick=()=>{
   for(const folder of all)for(const a of folder.items)if(a.bytes==null)a.bytes=(await read('files',a.key))?.size||0
   summary();draw()
  })
+}
+window.saveGalleryCopy=one=>{
+ if(busy)return
+ modal.close()
+ $('projects').click()
+ copyForm(one)
+}
+function actions(all){
+ show(all?'Lote · '+photos.length+' fotos':'Foto atual','<p></p>')
+ article.firstChild.textContent=all?'Use a foto aberta como referência ou salve cada foto com seus ajustes atuais.':current.name
+ if(all)button(article,'Aplicar efeito em todas',()=>$('apply').click(),true)
+ button(article,all?'Salvar todas na Galeria':'Salvar cópia na Galeria',()=>saveGalleryCopy(!all))
+ button(article,all?'Baixar todas em ZIP':'Baixar foto',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
+  folder:folderSafe(project?.name||'NEO1')||'NEO1',individualSize:true
+ }),!all)
+ button(article,'Formato, qualidade e destino',()=>exportMenu(all?'all':'one'))
+ const hint=document.createElement('small')
+ hint.textContent='A Galeria guarda cópias editáveis neste navegador. O download gera arquivos JPEG no dispositivo.'
+ article.append(hint)
+}
+for(const [label,all] of [['Salvar',false],['Lote',true]]){
+ const b=button($('photoBottom'),label,()=>actions(all))
+ b.className='photoAction'
+ b.title=all?'Aplicar efeito, salvar ou baixar todas':'Salvar cópia ou baixar foto'
+ $('rotatePhoto').before(b)
 }
 })()

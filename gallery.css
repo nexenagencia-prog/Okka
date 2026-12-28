@@ -91,3 +91,15 @@ body:has(#gallery[open]){overflow:hidden}
  #gallery .gHead{gap:5px}
  #gallery .gHead button{padding-inline:7px}
 }
+
+#mat #stage #overlay #photoBottom .photoAction{
+ width:auto;min-width:0;height:34px;padding:0 11px;border-radius:8px;
+ font-size:13px;font-weight:500;line-height:1;color:white;background:#19191dce;
+ backdrop-filter:blur(15px);border:1px solid #ffffff24
+}
+#mat #stage #overlay #photoBottom #infoEye + .photoAction,
+#mat #stage #overlay #photoBottom .photoAction:hover{background:#fafafa;color:#141414}
+@container (max-width:310px){
+ #mat #stage #overlay #photoBottom{gap:3px;flex-wrap:wrap}
+ #mat #stage #overlay #photoBottom .photoAction{padding:0 6px;font-size:12px}
+}
