@@ -81,6 +81,7 @@ function exportMenu(){
  dest.add(new Option('Baixar JPEG','one'))
  if(navigator.share)dest.add(new Option('Compartilhar foto','share'))
  dest.value=current.s.upscale?'png':native?'dir':'zip'
+ button(form,'Salvar edição na Galeria',()=>{modal.close();$('projects').click();$('gSave').click()})
  const selectedLogo=logoTools(form)
  const submit=button(form,'Exportar',async()=>{
   const logo=selectedLogo()
