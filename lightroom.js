@@ -42,13 +42,8 @@ function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
  })
- for(const p of importedLooks)registerLook(p.id,p.title,'XMP importados · '+p.title,p.look,lrKeys)
+ for(const p of importedLooks)registerLook(p.id,p.title,p.title,p.look,lrKeys)
 }
-function openCollection(key){
- $('folderFilter').value=key
- presets();$('quick').scrollTop=0
-}
-$('season').onclick=()=>openCollection('season')
 const crs='http://ns.adobe.com/camera-raw-settings/1.0/',rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'
 const lrBands=['Red','Orange','Yellow','Green','Aqua','Blue','Purple','Magenta']
 const lrAxes=['Hue','Saturation','Luminance'],lrChannels=['','Red','Green','Blue']
@@ -149,11 +144,9 @@ $('xmpImport').onclick=()=>{
    try{localStorage.setItem(lrStorage,JSON.stringify(next))}
    catch{status.textContent='Sem espaço para salvar. Nenhum preset foi importado.';return}
    importedLooks=next
-   for(const p of results)registerLook(p.id,p.title,'XMP importados · '+p.title,p.look,lrKeys)
-   fillFolders($('folderFilter'),true)
-   openCollection('lr')
-   $('quick').scrollTop=$('quick').scrollHeight
-   if(!errors.length&&pick.isConnected){modal.close();notify('Importados em Presets → XMP importados · '+results.length);return}
+   for(const p of results)registerLook(p.id,p.title,p.title,p.look,lrKeys)
+   openCollection('*')
+   if(!errors.length&&pick.isConnected){modal.close();notify(results.length===1?'Preset adicionado à lista.':results.length+' presets adicionados à lista.');return}
   }
   status.textContent='Importados: '+results.length+'\n'+errors.join('\n')
  }

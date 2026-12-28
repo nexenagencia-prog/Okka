@@ -194,15 +194,48 @@ function settingsFor(n,previous){
  delete next.basePreset
  return next
 }
-function fillFolders(select,all){
- select.replaceChildren()
- if(all){
-  select.add(new Option('Todos os presets','*'))
-  select.add(new Option('Cinema 2026','season'))
-  if(importedLooks.length)select.add(new Option('XMP importados','lr'))
+let activeFolder='*'
+const folderStrip=$('folderStrip')
+function folderPages(){
+ const max=folderStrip.scrollWidth-folderStrip.clientWidth
+ $('prevFolder').disabled=folderStrip.scrollLeft<=1
+ $('nextFolder').disabled=folderStrip.scrollLeft>=max-1
+}
+function highlightFolder(){
+ for(const b of folderStrip.children)b.setAttribute('aria-pressed',b.dataset.folder===activeFolder)
+ const selected=folderStrip.querySelector('[aria-pressed=true]')
+ if(selected&&folderStrip.clientWidth){
+  const left=selected.offsetLeft,right=left+selected.offsetWidth
+  if(left<folderStrip.scrollLeft)folderStrip.scrollLeft=left
+  else if(right>folderStrip.scrollLeft+folderStrip.clientWidth)folderStrip.scrollLeft=right-folderStrip.clientWidth
  }
- select.add(new Option('Meus presets',''))
- for(const f of catalog.folders)select.add(new Option(f.name,f.id))
+ folderPages()
+}
+function openCollection(key){
+ activeFolder=key
+ presets()
+ $('quick').scrollTop=0
+}
+function buildFolderStrip(){
+ folderStrip.replaceChildren()
+ for(const {name,id} of [{name:'Todos',id:'*'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
+  const b=button(folderStrip,name,()=>openCollection(id))
+  b.dataset.folder=id
+  b.title=id==='*'?'Todos os presets':name
+  if(id==='season')b.id='season'
+ }
+ highlightFolder()
+}
+folderStrip.onscroll=folderPages
+new ResizeObserver(highlightFolder).observe(folderStrip)
+for(const [id,direction] of [['prevFolder',-1],['nextFolder',1]]){
+ $(id).onclick=()=>folderStrip.scrollBy({left:direction*folderStrip.clientWidth*.8,behavior:'smooth'})
+}
+folderStrip.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.stopPropagation();e.preventDefault()
+ const next=e.key==='ArrowLeft'?e.target.previousElementSibling:e.target.nextElementSibling
+ if(next){next.focus({preventScroll:true});next.click()}
 }
 function folderForm(only=false){
  show(only?'Nova pasta':'Salvar novo preset',
@@ -210,8 +243,10 @@ function folderForm(only=false){
   '<div id="folderField"><label for="folderName">Nome da pasta</label><input id="folderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
  const dest=$('destination'),field=$('folderName')
  if(dest){
-  fillFolders(dest,false);dest.add(new Option('＋ Nova pasta','+'))
-  dest.value=catalog.folders.some(f=>f.id===$('folderFilter').value)?$('folderFilter').value:''
+  dest.add(new Option('Meus presets',''))
+  for(const f of catalog.folders)dest.add(new Option(f.name,f.id))
+  dest.add(new Option('＋ Nova pasta','+'))
+  dest.value=catalog.folders.some(f=>f.id===activeFolder)?activeFolder:''
   dest.onchange=()=>{$('folderField').hidden=dest.value!=='+';if(dest.value==='+')field.focus()}
   dest.onchange()
  }
@@ -222,7 +257,7 @@ function folderForm(only=false){
   if(only||folder==='+'){
    const name=field.value.trim().normalize('NFC')
    if(!name)return fail('Digite o nome da pasta.')
-   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos os presets','meus presets'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
+   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
    folder=crypto.randomUUID();next.folders.push({id:folder,name})
   }
   let entry
@@ -239,7 +274,7 @@ function folderForm(only=false){
   }
   if(!commitCatalog(next))return
   if(entry)registerRecipe(entry)
-  fillFolders($('folderFilter'),true);$('folderFilter').value=folder
+  activeFolder=folder;buildFolderStrip()
   modal.close()
   if(entry)setStyle(entry.id)
   if(!focusing())presets()
@@ -251,22 +286,20 @@ function folderForm(only=false){
 }
 $('saveRecipe').onclick=()=>folderForm()
 $('addFolder').onclick=()=>folderForm(true)
-$('folderFilter').onchange=()=>{renderPresets();$('quick').scrollTop=0}
 function initRecipes(){
  installLooks()
  for(const entry of catalog.entries)registerRecipe(entry)
- fillFolders($('folderFilter'),true)
+ buildFolderStrip()
 }
 function renderPresets(){
  const host=$('quick'),expanded=presetBox.classList.contains('expanded')
- const folder=$('folderFilter').value
+ const folder=activeFolder
  const keys=['Original','1B','1C']
  if(expanded){
-  if(folder==='*')keys.push(...seasonKeys,...lrKeys,...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
+  if(folder==='*')keys.push(...lrKeys.slice().reverse(),...seasonKeys,...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
   else {
    keys.length=0
    if(folder==='season')keys.push(...seasonKeys)
-   if(folder==='lr')keys.push(...lrKeys)
   }
   if(folder==='*'||!folder)keys.push(...customNames().reverse())
   keys.push(...catalog.entries.filter(e=>folder==='*'||folder===e.folder).reverse().map(e=>e.id))
@@ -292,6 +325,7 @@ function presets(e){
  $('choose').setAttribute('aria-expanded',expanded)
  renderPresets()
  if(expanded){
+  highlightFolder()
   $('edit').scrollTop=0
   const host=$('quick'),selected=host.querySelector('.on')
   host.scrollTop=selected?selected.offsetTop-host.clientHeight/3:0
@@ -337,7 +371,7 @@ async function previewReference(choices,n){
     $('warning').textContent=n?'Esse nome já está em uso. Escolha outro.':'Dê um nome ao preset.'
     field.focus();return
    }
-   styles[n]=bands;$('folderFilter').value='*'
+   styles[n]=bands;activeFolder='*';highlightFolder()
    let message='Preset salvo e aplicado. Acesse no fim da lista de Presets.'
    try{localStorage.setItem('okka',JSON.stringify(Object.fromEntries(customNames().map(k=>[k,styles[k]]))))}
    catch{message='Preset aplicado. O navegador só permitiu salvar nesta sessão.'}
