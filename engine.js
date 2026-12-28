@@ -41,7 +41,12 @@ function balance(d,shift){
  }
 }
 function grade(pic,s,ref,ev){
- const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves?s.mix/100:0
+ const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves&&!ref.look?s.mix/100:0
+ if(ref?.look && s.mix>0){
+  const amount=clamp(s.mix/100),original=amount<1?d.slice():null
+  grade(pic,ref.look,null,0)
+  if(original)for(let i=0;i<d.length;i++)d[i]=original[i]+amount*(d[i]-original[i])
+ }
  if(ref?.curves)transfer(d,ref.curves,s.mix/100,ref.refine)
  const color=ref?.[3]?.[0]??-.14,gain=2**((s.exposure/50)*.62),cont=2**(s.contrast/95+k*.25)
  const table=new Float32Array(1024)

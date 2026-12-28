@@ -196,7 +196,11 @@ function settingsFor(n,previous){
 }
 function fillFolders(select,all){
  select.replaceChildren()
- if(all)select.add(new Option('Todos os presets','*'))
+ if(all){
+  select.add(new Option('Todos os presets','*'))
+  select.add(new Option('Cinema 2026','season'))
+  if(importedLooks.length)select.add(new Option('Lightroom','lr'))
+ }
  select.add(new Option('Meus presets',''))
  for(const f of catalog.folders)select.add(new Option(f.name,f.id))
 }
@@ -207,7 +211,7 @@ function folderForm(only=false){
  const dest=$('destination'),field=$('folderName')
  if(dest){
   fillFolders(dest,false);dest.add(new Option('＋ Nova pasta','+'))
-  dest.value=$('folderFilter').value==='*'?'':$('folderFilter').value
+  dest.value=catalog.folders.some(f=>f.id===$('folderFilter').value)?$('folderFilter').value:''
   dest.onchange=()=>{$('folderField').hidden=dest.value!=='+';if(dest.value==='+')field.focus()}
   dest.onchange()
  }
@@ -249,6 +253,7 @@ $('saveRecipe').onclick=()=>folderForm()
 $('addFolder').onclick=()=>folderForm(true)
 $('folderFilter').onchange=()=>{renderPresets();$('quick').scrollTop=0}
 function initRecipes(){
+ installLooks()
  for(const entry of catalog.entries)registerRecipe(entry)
  fillFolders($('folderFilter'),true)
 }
@@ -257,8 +262,12 @@ function renderPresets(){
  const folder=$('folderFilter').value
  const keys=['Original','1B','1C']
  if(expanded){
-  if(folder==='*')keys.push(...cinemaInfo.keys())
-  else keys.length=0
+  if(folder==='*')keys.push(...seasonKeys,...lrKeys,...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
+  else {
+   keys.length=0
+   if(folder==='season')keys.push(...seasonKeys)
+   if(folder==='lr')keys.push(...lrKeys)
+  }
   if(folder==='*'||!folder)keys.push(...customNames().reverse())
   keys.push(...catalog.entries.filter(e=>folder==='*'||folder===e.folder).reverse().map(e=>e.id))
  }

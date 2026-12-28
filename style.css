@@ -345,3 +345,18 @@ body,#bar,main,#mat #stage,#mat #viewport,#mat #sourceFrame{background:var(--pap
  #bar #importTop{margin-left:auto}
  body:has(main.leftOff,main.focused) #backgrounds{margin-left:0}
 }
+
+#lrActions{display:none}
+.expanded #lrActions{display:flex;gap:6px}
+#panel #lrActions button{flex:1;padding:9px 2px;font-size:12px;border-radius:6px;background:var(--key);color:var(--ink)}
+#panel #lrActions #season{color:var(--accent)}
+#lrMenu{display:grid;gap:12px;min-width:0}
+#lrMenu :is(select,button){font-size:14px;padding:12px;border-radius:8px;width:100%;min-width:0}
+#lrMenu :is(select,button:not(.on)){background:#313135;color:white;border:0}
+#lrMenu p{margin:0;color:#c7c7cc;font-size:13px;line-height:1.5}
+#lrMenu #lrStatus{color:#ffc59f;overflow-wrap:anywhere;white-space:pre-line}
+#lrMenu #lrStatus:empty{display:none}
+#lrMenu label{border-top:1px solid #fff2;padding-top:16px;font-size:15px}
+#lrMenu .row{align-items:stretch}
+#lrMenu small{color:#bbb;line-height:1.45}
+#lrMenu input[hidden]{display:none}
