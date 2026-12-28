@@ -360,16 +360,12 @@ window.onkeydown=e=>{if(modal.open||e.target.matches('input,select'))return;if(e
 icons()
 
 $('infoEye').onclick=()=>{
- show('Informações da foto')
- for(const [key,value] of [['Arquivo',current.name],['Dimensões',$('format').textContent],['Posição',$('pos').textContent],['Preset',labelFor(current.s.preset)]]){
-  const line=document.createElement('div')
-  line.className='photoDetail'
-  const label=document.createElement('small')
-  label.textContent=key
-  line.append(label,document.createTextNode(value));article.append(line)
- }
+ const info=$('photoInfo'),eye=$('infoEye')
+ info.hidden=!info.hidden
+ eye.setAttribute('aria-expanded',String(!info.hidden))
+ eye.title=info.hidden?'Mostrar informações da foto':'Ocultar informações da foto'
+ eye.setAttribute('aria-label',eye.title)
 }
-
 function advancedColor(){
  const curves=tab==='Luz',s=current.s
  const box=document.createElement('details'),title=document.createElement('summary')

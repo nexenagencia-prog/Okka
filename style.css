@@ -192,8 +192,7 @@ article button{overflow-wrap:anywhere}
 #profileTools #avatarPreview img{min-width:0}
 #overlay #photoBottom{margin:0;display:flex}
 #overlay #infoEye{border-radius:50%;width:42px;height:42px;padding:0}
-.photoDetail{display:grid;gap:5px;overflow-wrap:anywhere}
-.photoDetail small,.exportHint{color:#b7b7bd}
+.exportHint{color:#b7b7bd}
 footer{flex-direction:row}
 footer #add,footer #save{height:46px;flex:1;min-width:0;padding:0 5px;font-size:14px;gap:6px}
 #apply{flex:none}
@@ -222,3 +221,15 @@ footer #add,footer #save{height:46px;flex:1;min-width:0;padding:0 5px;font-size:
  body:has(main:not(.leftOff):not(.focused)) #bar #right{margin-left:auto}
 }
 #mark:not(:has(img)){overflow:visible}
+
+#photoFoot{position:relative;min-width:0}
+#photoInfo{position:absolute;bottom:calc(100% + 9px);left:0;right:0;pointer-events:none;text-shadow:0 1px 4px #000}
+#photoInfo .row{margin-top:9px;font-size:13px}
+#photoInfo #pills span{display:block;pointer-events:none;padding:7px 10px}
+#photoInfo #format{white-space:nowrap;flex:none}
+#photoInfo #look{max-width:100%;min-width:0}
+#overlay #infoEye[aria-expanded=true]{background:white;color:#151515}
+@container(max-width:290px){
+ #photoInfo #pills{gap:4px;flex-wrap:wrap}
+ #photoInfo #pills span,#photoInfo .row{font-size:11px}
+}
