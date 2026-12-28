@@ -99,14 +99,116 @@ let photoDrag=null
 function expandedView(){
  return stage.classList.contains('full')||main.matches('.wide,.focused')
 }
+// Two neighboring frames, keyed by the edits used to render them.
+const slideCache=new Map()
+let settling=null
+function slideIndex(step){return (index+step+photos.length)%photos.length}
+async function prepareSlide(p,entry){
+ const img=await decode(p.file)
+ const format=p.rot%2?img.height+' × '+img.width:img.width+' × '+img.height
+ if(slideCache.get(p)!==entry){img.close?.();return}
+ const base=cropped(surface(img,p.rot,1440),p.s.crop)
+ const data=pixels(p.s.angle?surface(base,0,Infinity,p.s.angle):base)
+ const settings=structuredClone(p.s),ref=styles[settings.preset],light=meter(data.data)
+ let result,worker
+ try{
+  worker=new Worker('engine.js')
+  result=await new Promise((resolve,reject)=>{
+   worker.onmessage=e=>resolve(e.data)
+   worker.onerror=reject
+   worker.postMessage({pic:data,s:settings,ref,ev:light},[data.data.buffer])
+  })
+ }catch{
+  result=grade(pixels(settings.angle?surface(base,0,Infinity,settings.angle):base),settings,ref,light)
+ }finally{worker?.terminate()}
+ if(slideCache.get(p)!==entry)return
+ const view=document.createElement('canvas')
+ view.width=result.width;view.height=result.height
+ view.getContext('2d').putImageData(result,0,0)
+ view.style.cssText='position:absolute;inset:0;pointer-events:none;transition:none;width:100%;height:100%;object-fit:contain'
+ view.setAttribute('aria-hidden','true')
+ return entry.ready={view,base,result,format}
+}
+function neighbor(p){
+ let entry=slideCache.get(p)
+ const key=snap(p)
+ if(!entry||entry.key!==key||entry.file!==p.file){
+  entry={key,file:p.file}
+  slideCache.set(p,entry)
+  entry.promise=prepareSlide(p,entry).catch(()=>{
+   if(slideCache.get(p)===entry)slideCache.delete(p)
+  })
+ }
+ return entry
+}
+function warmSlides(){
+ const keep=new Set(expandedView()&&photos.length>1?[photos[slideIndex(1)],photos[slideIndex(-1)]]:[])
+ for(const p of slideCache.keys())if(!keep.has(p))slideCache.delete(p)
+ for(const p of keep)neighbor(p)
+}
+function clearSlide(d){
+ if(!d)return
+ d.motion?.forEach(a=>a.cancel())
+ d.incoming?.remove()
+ canvas.style.removeProperty('transform')
+ canvas.style.removeProperty('transition')
+ if(settling===d)settling=null
+}
+function positionSlide(d){
+ if(!d.incoming)return
+ const x=clamp(d.dx,-d.width,d.width)
+ canvas.style.transition='none'
+ canvas.style.transform='translate3d('+x+'px,0,0)'
+ d.incoming.style.transform='translate3d('+(x+d.step*d.width)+'px,0,0)'
+}
+function moveSlide(d,dx){
+ d.dx=dx
+ const step=dx<0?1:-1
+ if(d.step===step){positionSlide(d);return}
+ d.incoming?.remove();d.incoming=null
+ canvas.style.transform='none'
+ d.step=step;d.width=canvas.clientWidth
+ d.target=photos[slideIndex(step)]
+ const entry=d.entry=neighbor(d.target)
+ function mount(prepared){
+  if(!prepared||d.step!==step||d.entry!==entry||(photoDrag!==d&&settling!==d))return
+  d.incoming=prepared.view
+  viewport.append(d.incoming)
+  positionSlide(d)
+ }
+ if(entry.ready)mount(entry.ready)
+ else entry.promise.then(mount)
+}
+async function settleSlide(d,commit){
+ settling=d
+ if(!d.incoming)d.dx=0
+ const ready=d.entry.ready||await d.entry.promise
+ if(settling!==d)return
+ if(!ready||!d.incoming){clearSlide(d);if(commit)notify('Não foi possível carregar a foto.');return}
+ const x=commit?-d.step*d.width:0
+ const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(230,105+125*Math.abs(x-d.dx)/d.width)
+ d.motion=[canvas,d.incoming].map((el,i)=>el.animate([
+  {transform:el.style.transform},{transform:'translate3d('+(x+i*d.step*d.width)+'px,0,0)'}
+ ],{duration,easing:'cubic-bezier(.2,.65,.3,1)',fill:'forwards'}))
+ d.finish=()=>{
+  if(settling!==d)return
+  const n=slideIndex(d.step)
+  clearSlide(d)
+  if(commit&&d.photo===current&&photos[n]===d.target&&snap(d.target)===d.entry.key)openPhoto(n,ready)
+ }
+ d.motion[0].onfinish=d.finish
+}
 function cancelPhotoDrag(){
+ clearSlide(photoDrag)
+ clearSlide(settling)
  clearTimeout(photoDrag?.timer)
  photoDrag=null
  release()
 }
 canvas.onpointerdown=e=>{
  if(!e.isPrimary){cancelPhotoDrag();return}
- if(!pic||split||e.button!==0)return
+ if(settling)settling.finish?.()
+ if(settling||!pic||split||e.button!==0)return
  e.preventDefault()
  canvas.setPointerCapture(e.pointerId)
  if(expandedView()&&photos.length>1&&!stage.matches('.zoomed,.drawing')){
@@ -120,7 +222,9 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  const d=photoDrag
  if(d?.id!==e.pointerId)return
- if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>9)clearTimeout(d.timer)
+ const dx=e.clientX-d.x,dy=e.clientY-d.y
+ if(Math.hypot(dx,dy)>7)clearTimeout(d.timer)
+ if(held===null&&(d.step||Math.abs(dx)>7&&Math.abs(dx)>Math.abs(dy)*1.3))moveSlide(d,dx)
 }
 function finishPhotoDrag(e){
  const d=photoDrag
@@ -130,18 +234,31 @@ function finishPhotoDrag(e){
  const navigate=e.type==='pointerup'&&held===null&&d.photo===current&&expandedView()
   &&!split&&!stage.matches('.zoomed,.drawing')&&Math.abs(dx)>Math.min(72,canvas.clientWidth*.18)
   &&Math.abs(dx)>Math.abs(dy)*1.6
- cancelPhotoDrag()
- if(navigate)openPhoto((index+(dx<0?1:-1)+photos.length)%photos.length)
+ clearTimeout(d.timer)
+ if(navigate)moveSlide(d,dx)
+ photoDrag=null;release(e)
+ if(d.step){
+  if(!navigate&&!d.incoming)clearSlide(d)
+  else settleSlide(d,navigate)
+ }
 }
 for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,finishPhotoDrag)
 window.addEventListener('blur',cancelPhotoDrag)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPhotoDrag()})
-async function openPhoto(n){
+async function openPhoto(n,prepared=null){
  cancelPhotoDrag()
  toggleSplit(false);edited=null;gesture=guideLine=null
  index=n;current=photos[n];scheduleSave();let p=current,id=++seq;pic=null;before=false
  stage.classList.remove('zoomed');stage.classList.toggle('demo',typeof p.file==='string')
- $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
+ $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';if(!prepared)ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
+ warmSlides()
+ if(prepared){
+  $('format').textContent=prepared.format
+  canvas.width=prepared.base.width;canvas.height=prepared.base.height
+  setBase(prepared.base);edited=prepared.result
+  ctx.drawImage(prepared.view,0,0)
+  fitFrame();paint();refreshFocus();return
+ }
  try{let img=await decode(p.file);if(seq!==id){img.close?.();return}
  $('format').textContent=(p.rot%2?img.height+' × '+img.width:img.width+' × '+img.height)
  let c=cropped(surface(img,p.rot,1440),p.s.crop);canvas.width=c.width;canvas.height=c.height;fitFrame();setBase(c);paint();refreshFocus()
@@ -702,3 +819,6 @@ function advancedColor(){
  }
  list.onchange=draw;draw()
 }
+
+const expansionObserver=new MutationObserver(warmSlides)
+for(const el of [stage,document.querySelector('main')])expansionObserver.observe(el,{attributes:true,attributeFilter:['class']})
