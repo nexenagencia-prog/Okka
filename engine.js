@@ -96,6 +96,17 @@ function grade(pic,s,ref,ev){
  if(s.glare)reduceGlare(pic)
  if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
  if(s.retouch)retouchPortrait(pic,s.retouch)
+ if(ref?.filmGrain && s.mix>0){
+  // Repeatable luminance grain, attenuated at both ends of the tone scale.
+  const strength=ref.filmGrain*clamp(s.mix/100)
+  let seed=1779033703
+  for(let i=0;i<d.length;i+=4){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   const y=(d[i]+2*d[i+1]+d[i+2])/1020
+   const grain=(((seed>>>24)+((seed>>>16)&255)+((seed>>>8)&255))-382.5)/128*strength*(.25+3*y*(1-y))
+   d[i]+=grain;d[i+1]+=grain;d[i+2]+=grain
+  }
+ }
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
