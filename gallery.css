@@ -103,3 +103,17 @@ body:has(#gallery[open]){overflow:hidden}
  #mat #stage #overlay #photoBottom{gap:3px;flex-wrap:wrap}
  #mat #stage #overlay #photoBottom .photoAction{padding:0 6px;font-size:12px}
 }
+
+#mat #stage #overlay #deletePhoto{width:34px;min-width:34px;height:34px;padding:0;border-radius:8px}
+#mat #stage #overlay #deletePhoto:hover{background:#8d2936;color:white}
+#gallery .gActions{flex-wrap:wrap;gap:7px;padding-bottom:env(safe-area-inset-bottom)}
+#gallery .gActions span{flex:1 0 100%;white-space:normal;font-size:13px}
+#gallery .gActions span:empty{display:none}
+#gallery .gActions button{padding:9px 12px;font-size:13px}
+#gallery .gActions .gDelete{color:#ff9898}
+#gallery .gActions [aria-pressed=true]{color:#ffd788}
+#gallery #gPhoto{height:calc(100dvh - 310px)}
+@container (max-width:360px){
+ #mat #stage #overlay #photoBottom{gap:3px;flex-wrap:wrap}
+ #mat #stage #overlay #photoBottom .photoAction{padding:0 6px;font-size:12px}
+}

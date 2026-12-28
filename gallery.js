@@ -130,13 +130,112 @@ function openFolder(p,start=0){
  const jobs=[]
  for(let i=start;i<end;i++){
   const b=button(tiles,'',()=>showImage(p,i))
-  b.innerHTML='<span>Carregando…</span><small></small>';b.lastChild.textContent=p.items[i].name
+  b.innerHTML='<span>Carregando…</span><small></small>';b.lastChild.textContent=(p.items[i].favorite?'★ ':'')+p.items[i].name
   jobs.push(()=>preview(p,i,b.firstChild,500,id))
  }
  dialog.scrollTop=0
  async function drain(){while(id===version&&jobs.length)await jobs.shift()()}
  drain();drain()
 }
+// Delete only the selected entry. An original may back multiple virtual copies.
+function commitAlbum(old,next,removedKey){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['projects','files'],'readwrite')
+  tx.oncomplete=resolve
+  tx.onabort=()=>reject(tx.error||Error())
+  const table=tx.objectStore('projects'),request=table.get(old.id)
+  request.onsuccess=()=>{
+   const stored=request.result
+   if(!stored||stored.updated!==old.updated){tx.abort();return}
+   if(next.items.length)table.put(next,next.id)
+   else table.delete(old.id)
+   if(!removedKey||next.items.some(a=>a.key===removedKey))return
+   const scan=table.openCursor()
+   scan.onsuccess=()=>{
+    const cursor=scan.result
+    if(!cursor)tx.objectStore('files').delete(removedKey)
+    else if(!cursor.value.items.some(a=>a.key===removedKey))cursor.continue()
+   }
+  }
+ })
+}
+function returnToSamples(){
+ project=null
+ try{localStorage.removeItem('okkaLast')}catch{}
+ $('folderName').textContent=$('folderName').title=''
+ $('projects').title='Galeria'
+ photos=['Aurora','Brisa','Sol','Sombra','Âmbar'].map((n,i)=>item(i+'.webp',n+' 0'+(i+1)+'.webp'))
+ resetStudio();cache.clear();openPhoto(0)
+}
+function confirmRemoval(name,last){
+ return confirm('Excluir “'+name+'”'+(last?' e remover a pasta vazia':' desta coleção')+'?\nO arquivo original no dispositivo e as outras cópias serão preservados.')
+}
+function afterRemoval(pos,i,len){return Math.min(pos-(i<pos?1:0),len-1)}
+async function modifyPhoto(p,i,action){
+ if(busy)return
+ const active=p.id===project?.id,remove=action==='delete',copy=action==='copy'
+ const a=p.items[i]
+ if(remove&&!confirmRemoval(a.name,p.items.length===1))return
+ lock(true)
+ try{
+  const items=p.items.slice()
+  if(remove)items.splice(i,1)
+  else if(copy){
+   const duplicate=structuredClone(a)
+   duplicate.name=a.name.replace(/(\.[^.]+)?$/, ' · cópia$1')
+   items.splice(i+1,0,duplicate)
+  }else items[i]={...a,favorite:!a.favorite}
+  const pos=active?index:p.index
+  const n=remove?afterRemoval(pos,i,items.length):pos+(copy&&pos>i?1:0)
+  const next={id:p.id,name:p.name,items,index:n,updated:Date.now()}
+  await commitAlbum(p,next,remove?a.key:null)
+  if(active){
+   if(!items.length)returnToSamples()
+   else if(!remove&&!copy)photos[i].favorite=items[i].favorite
+   else{
+    const list=photos.slice()
+    if(remove)list.splice(i,1)
+    else list.splice(i+1,0,{...structuredClone(items[i+1]),file:photos[i].file})
+    activate(next,list,n);clearTimeout(saveTimer);saveTimer=0
+   }
+  }
+  all=all.filter(x=>x.id!==p.id)
+  if(items.length)all.unshift(next)
+  summary();draw()
+  if(items.length)showImage(next,Math.min(i+Number(copy),items.length-1))
+  else{selected=-1;lock(false);back()}
+ }catch{alert('Não foi possível atualizar a pasta. Reabra a Galeria e tente novamente.')}
+ finally{lock(false)}
+}
+const trash=button($('photoBottom'),'',async()=>{
+ if(trash.disabled||!confirmRemoval(current.name,!!project&&photos.length===1))return
+ trash.disabled=true
+ const original=current
+ const freeze=e=>{e.preventDefault();e.stopImmediatePropagation()}
+ const events=['keydown','pointerdown','click','input']
+ for(const type of events)window.addEventListener(type,freeze,true)
+ const list=photos.slice(),i=index
+ list.splice(i,1)
+ const n=Math.min(i,list.length-1)
+ try{
+  if(project){
+   clearTimeout(saveTimer);saveTimer=0
+   const old=await read('projects',project.id)
+   if(!old||old.items.length!==photos.length||old.items.some((x,j)=>x.key!==photos[j].key))throw Error()
+   await commitAlbum(old,snapshot(project,list,n),original.key)
+  }
+  if(!list.length)returnToSamples()
+  else{photos=list;resetStudio();cache.clear();openPhoto(n)}
+  notify('Foto excluída da coleção')
+ }catch{notify('Não foi possível excluir. Reabra a coleção.')}
+ finally{
+  for(const type of events)window.removeEventListener(type,freeze,true)
+  trash.disabled=false
+ }
+})
+trash.id='deletePhoto';trash.title='Excluir foto';trash.setAttribute('aria-label',trash.title)
+trash.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>'
+$('rotatePhoto').before(trash)
 function showImage(p,i){
  const id=++version;selected=i;page=Math.floor(i/12)*12
  $('gBack').setAttribute('aria-label','Voltar às fotos')
@@ -150,15 +249,45 @@ function showImage(p,i){
   try{const list=await loadFolderFiles(p);activate(p,list,i);dialog.close()}
   catch{status.textContent='Não foi possível abrir a edição.'}finally{lock(false)}
  }
- save.onclick=async()=>{
-  let worker;save.disabled=true;status.textContent='Preparando PNG…'
+ const bar=album.lastChild,a=p.items[i]
+ bar.classList.add('gActions')
+ const act=(name,fn)=>button(bar,name,fn)
+ const send=act('Enviar',()=>prepare('share',send))
+ const jpg=act('Salvar JPEG',()=>prepare('jpg',jpg))
+ save.onclick=()=>prepare('png',save)
+ async function prepare(mode,b){
+  let worker
+  b.disabled=true;status.textContent='Preparando foto…'
   try{
-   const a=await fileAt(p,i);worker=new Worker('engine.js')
-   const blob=await render(a,worker,{kind:a.s.upscale?'enlarge':'extreme',png:true})
-   if(version===id){download(blob,a.name.replace(/\.[^.]+$/,'')+'-NEO1.png');status.textContent='Download solicitado'}
-  }catch{status.textContent='Falha ao preparar o arquivo.'}
-  finally{worker?.terminate();save.disabled=false}
+   const entry=await fileAt(p,i)
+   worker=new Worker('engine.js')
+   const blob=await render(entry,worker,{kind:a.s.upscale?'enlarge':'extreme',png:mode==='png'})
+   if(version!==id)return
+   const name=a.name.replace(/\.[^.]+$/,'')+'-NEO1.'+(mode==='png'?'png':'jpg')
+   if(mode!=='share'){download(blob,name);status.textContent='Download solicitado';return}
+   const data={files:[new File([blob],name,{type:blob.type})]}
+   if(!navigator.share||!navigator.canShare?.(data)){
+    download(blob,name);status.textContent='Compartilhamento indisponível. Envie o JPEG baixado.';return
+   }
+   status.textContent='Foto pronta para enviar.'
+   b.textContent='Escolher aplicativo'
+   b.onclick=async()=>{
+    try{await navigator.share(data);status.textContent='Foto compartilhada'}
+    catch(e){if(e.name!=='AbortError'){download(blob,name);status.textContent='Envie o JPEG baixado.'}}
+   }
+  }catch{status.textContent='Falha ao preparar a foto.'}
+  finally{worker?.terminate();b.disabled=false}
  }
+ act('Criar cópia',()=>modifyPhoto(p,i,'copy')).title='Criar uma versão editável na mesma pasta'
+ act(a.favorite?'★ Favorita':'☆ Favoritar',()=>modifyPhoto(p,i,'favorite')).setAttribute('aria-pressed',!!a.favorite)
+ act('Informações',async()=>{
+  try{
+   const entry=await fileAt(p,i),img=await decode(entry.file)
+   status.textContent=img.width+' × '+img.height+' px · '+bytes(entry.file.size)+' · '+a.s.preset
+   img.close?.()
+  }catch{status.textContent='Informações indisponíveis'}
+ })
+ act('Excluir foto',()=>modifyPhoto(p,i,'delete')).className='gDelete'
  dialog.scrollTop=0;preview(p,i,$('gPhoto'),2400,id)
 }
 $('gBack').onclick=back
