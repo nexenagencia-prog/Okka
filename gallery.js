@@ -343,16 +343,18 @@ function actions(all){
  function tile(icon,title,sub,fn){
   const b=button(tiles,'',fn);b.setAttribute('aria-label',title)
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[icon]+'"/></svg><span></span><strong></strong>'
-  b.querySelector('span').textContent=title;b.lastChild.textContent=sub
+  const labels={save:all?'Salvar todas':'Salvar cópia',download:all?'Baixar todas':'Baixar foto',sync:'Aplicar efeito',adjust:'Opções',send:'Enviar foto'}
+  b.querySelector('span').textContent=labels[icon]
+  b.title=title;b.lastChild.textContent=sub
  }
- tile('save',all?'Salvar todas na Galeria':'Salvar cópia na Galeria','Neste navegador',()=>saveGalleryCopy(!all))
+ tile('save',all?'Salvar todas na Galeria':'Salvar cópia na Galeria','Galeria local',()=>saveGalleryCopy(!all))
  tile('download',all?'Baixar todas em ZIP':'Baixar foto',all?'JPEG · ZIP':'JPEG · Original',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
   folder:folderSafe(project?.name||'NEO1')||'NEO1',individualSize:true
  }))
- if(all)tile('sync','Aplicar efeito em todas','Foto mestre',()=>$('apply').click())
+ if(all)tile('sync','Aplicar efeito em todas','Em todas',()=>$('apply').click())
  else tile('send','Enviar foto',navigator.share?'Compartilhar':'Baixar JPEG',()=>batch([current],navigator.share?'share':'one',null,{individualSize:true}))
  const options=()=>exportMenu(all?'all':'one')
- tile('adjust','Formato, qualidade e destino','Personalizar',options)
+ tile('adjust','Formato, qualidade e destino','Formato e destino',options)
  const arrow=button(box,'',options)
  arrow.className='openSettings';arrow.setAttribute('aria-label','Abrir opções de exportação')
  arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 19 19 5M5 5h14v14"/></svg>'
