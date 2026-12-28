@@ -172,7 +172,7 @@ function controls(){
  if(tab==='Detalhe'){
   const actions=document.createElement('div')
   actions.id='detailRetouch'
-  button(actions,'Tratamento de pele',()=>focusMode(true,'skin'))
+  button(actions,'Retouch Pro',openRetouch)
   button(actions,'Remover manchas',()=>focusMode(true,'heal')).id='healTool'
   $('sliders').append(actions)
  }
@@ -586,7 +586,7 @@ $('expand').onclick=()=>stage.classList.toggle('full')
 $('rotatePhoto').onclick=rotate
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
-window.onkeydown=e=>{if(modal.open)return
+window.onkeydown=e=>{if(modal.open||$('rt'))return
  if(e.key==='Escape'&&!palette.hidden){showPalette(false);$('bgToggle').focus();return}
  if(e.target.matches('input,select')&&e.key!=='Escape')return
  if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else if(main.classList.contains('wide'))wideEdit(false);else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
