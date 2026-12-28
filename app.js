@@ -109,7 +109,7 @@ async function openPhoto(n){
  $('filename').textContent=p.name;$('pos').textContent=(n+1)+' / '+photos.length;$('count').textContent=photos.length.toLocaleString('pt-BR');$('format').textContent='…';ctx.clearRect(0,0,canvas.width,canvas.height);controls();gallery();syncFilm();refreshFocus();drawGuides()
  try{let img=await decode(p.file);if(seq!==id){img.close?.();return}
  $('format').textContent=(p.rot%2?img.height+' × '+img.width:img.width+' × '+img.height)
- let c=surface(img,p.rot,1440);canvas.width=c.width;canvas.height=c.height;setBase(c);paint();refreshFocus()
+ let c=surface(img,p.rot,1440);canvas.width=c.width;canvas.height=c.height;fitFrame();setBase(c);paint();refreshFocus()
  }catch{$('format').textContent='Formato incompatível';notify('Tente uma foto JPEG, PNG ou WebP.')}
 }
 function paint(){
@@ -123,6 +123,7 @@ function paint(){
 function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
 function controls(){
+ $('lightTools').hidden=tab!=='Luz'
  updateReset();renderPresets()
  $('glare').setAttribute('aria-checked',!!current.s.glare)
  $('auto').setAttribute('role','switch');$('auto').setAttribute('aria-checked',current.s.auto)
@@ -391,7 +392,10 @@ $('expand').onclick=()=>stage.classList.toggle('full')
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
 $('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush});scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
-window.onkeydown=e=>{if(modal.open||e.target.matches('input,select'))return;if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
+window.onkeydown=e=>{if(modal.open)return
+ if(e.key==='Escape'&&!palette.hidden){showPalette(false);$('bgToggle').focus();return}
+ if(e.target.matches('input,select')&&e.key!=='Escape')return
+ if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else if(main.classList.contains('wide'))wideEdit(false);else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()
 
 $('infoEye').onclick=()=>{

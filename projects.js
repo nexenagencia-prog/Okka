@@ -1,17 +1,84 @@
 let project=null,db,saveTimer,revision=0
 const statusText=$('state')
+const desktop=matchMedia('(min-width:821px)')
+const mat=$('mat'),wideBtn=$('wideBtn')
+const backgrounds=[
+ ['Okka','#111112'],['Preto','#000000'],['Cinza mais escuro','#202020'],
+ ['Cinza escuro','#404040'],['Cinza médio','#808080'],['Cinza claro','#bfbfbf'],['Branco','#ffffff']
+]
+const palette=$('palette')
+function background(i){
+ const [title,color]=backgrounds[i]
+ document.documentElement.style.setProperty('--paper',color)
+ document.documentElement.classList.toggle('lightUI',i>=4)
+ document.querySelector('meta[name="theme-color"]').content=color
+ Array.from(palette.children).forEach((b,n)=>b.setAttribute('aria-pressed',n===i))
+ $('bgToggle').title='Fundo · '+title
+ try{localStorage.setItem('okka.background',title)}catch{}
+}
+function showPalette(open){
+ palette.hidden=!open
+ $('bgToggle').setAttribute('aria-expanded',open)
+}
+backgrounds.forEach(([title,c],i)=>{
+ const swatch=button(palette,title,()=>{background(i);showPalette(false);$('bgToggle').focus()})
+ swatch.style.setProperty('--swatch',c)
+})
+let initialShade=0
+try{initialShade=Math.max(0,backgrounds.findIndex(([title])=>title===localStorage.getItem('okka.background')))}catch{}
+background(initialShade)
+$('bgToggle').onclick=()=>showPalette(palette.hidden)
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#backgrounds'))showPalette(false)})
+document.addEventListener('focusin',e=>{if(!e.target.closest('#backgrounds'))showPalette(false)})
+function fitFrame(){
+ if(!desktop.matches)return
+ const filmH=stage.classList.contains('hasFilm')&&!main.classList.contains('wide')?68:0
+ const height=Math.max(1,mat.clientHeight-filmH)
+ const ratio=canvas.width/Math.max(1,canvas.height)
+ const width=Math.min(mat.clientWidth,height*ratio)
+ stage.style.setProperty('--frameW',width+'px')
+ stage.style.setProperty('--frameH',(width/ratio+filmH)+'px')
+ stage.classList.toggle('compactFrame',width<420)
+ stage.classList.toggle('tinyFrame',width<290)
+}
+new ResizeObserver(fitFrame).observe(mat)
+let layoutBefore=[]
+function wideEdit(on){
+ if(on===main.classList.contains('wide'))return
+ if(on){
+  layoutBefore=['leftOff','rightOff'].filter(k=>main.classList.contains(k))
+  if(focusing())focusMode(false)
+ }
+ stage.classList.remove('full','zoomed')
+ main.classList.remove('leftOff','rightOff')
+ main.classList.toggle('wide',on)
+ if(!on)main.classList.add(...layoutBefore)
+ wideBtn.setAttribute('aria-pressed',on)
+ wideBtn.title=on?'Voltar ao estúdio':'Editar em tela grande com Ajustes e Presets'
+ wideBtn.setAttribute('aria-label',wideBtn.title)
+ wideBtn.lastElementChild.textContent=on?'Voltar':'Editar'
+ togglePanels();fitFrame()
+}
+wideBtn.onclick=()=>wideEdit(!main.classList.contains('wide'))
 function togglePanels(){
  for(const side of ['left','right']){
   const b=$(side),closed=main.classList.contains(side+'Off')
   b.title=(closed?'Mostrar':'Recolher')+' painel '+(side==='left'?'esquerdo':'direito')
   b.setAttribute('aria-label',b.title)
   b.setAttribute('aria-expanded',!closed)
-  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M8 4v16M16 9l-3 3 3 3"/></svg>'
-  b.firstChild.style.transform=side==='right'?'scaleX(-1)':''
+  if(!b.firstChild)b.innerHTML='<svg viewBox="0 0 16 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6-6 6 6 6"/></svg>'
+  b.firstChild.style.transform=(side==='right')!==closed?'scaleX(-1)':''
   b.onclick=()=>{main.classList.toggle(side+'Off');togglePanels()}
  }
 }
-togglePanels()
+function positionArrows(){
+ if(!desktop.matches)wideEdit(false)
+ if(desktop.matches)mat.append($('left'),$('right'))
+ else{$('bar').prepend($('left'));$('bar').append($('right'))}
+ togglePanels();fitFrame()
+}
+desktop.addEventListener('change',positionArrows)
+positionArrows()
 $('importTop').onclick=importFiles
 function read(store,key){
  return new Promise((resolve,reject)=>{

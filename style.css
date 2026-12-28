@@ -240,3 +240,108 @@ footer #add,footer #save{height:46px;flex:1;min-width:0;padding:0 5px;font-size:
 .resetRow{display:flex;justify-content:center;flex:none;padding-top:8px}
 .resetRow #reset{width:100%}
 #glare{margin-top:-4px}
+
+/* Workspace neutrals */
+:root{--paper:#111112;--ink:#efeff1;--accent:#ffac79;--muted:color-mix(in srgb,var(--ink) 75%,var(--paper));--surface:color-mix(in srgb,var(--paper) 94%,var(--ink));--key:color-mix(in srgb,var(--paper) 88%,var(--ink));--line:color-mix(in srgb,var(--ink) 18%,var(--paper))}
+.lightUI{--ink:#111113;--accent:#752a00;--surface:color-mix(in srgb,var(--paper) 65%,white);--key:color-mix(in srgb,var(--surface) 89%,black);--muted:#242426}
+body,#bar,main,#mat #stage,#mat #viewport,#mat #sourceFrame{background:var(--paper);color:var(--ink)}
+#bar{border-color:var(--line)}
+#backgrounds{position:relative;margin-left:auto}
+#bar #bgToggle,#bar #projects,#bar #importTop,#bar button[aria-expanded=true]{color:var(--ink);background:var(--surface);border-radius:7px}
+#bgToggle span{width:16px;height:16px;border-radius:4px;background:var(--paper);border:1px solid var(--muted)}
+#bgToggle svg{width:13px}
+#palette{position:absolute;right:0;top:calc(100% + 6px);padding:5px;width:198px;background:var(--surface);box-shadow:0 8px 28px #0004;border:1px solid var(--line);z-index:12;border-radius:10px}
+#palette button{width:100%;justify-content:flex-start;background:none;border-radius:5px}
+#palette button:before{content:'';width:18px;height:18px;border-radius:4px;background:var(--swatch);border:1px solid #8888}
+#palette button:is(:hover,[aria-pressed=true]){background:var(--key);filter:none}
+#palette button[aria-pressed=true]:after{content:'✓';margin-left:auto}
+#mat{display:contents}
+#state,#identity>svg,nav button,#panel output,#panel #apply,#tabs button{color:var(--muted)}
+#panel :is(.presets,#tabs,#sliders,#lightTools,#add,#reset),.focused :is(#rail,#dock),#mat #film{background:var(--surface);color:var(--ink);border-radius:9px}
+#panel :is(#folderFilter,#addFolder,#saveRecipe,#quick button:not(.on),#tabs .on,.advanced button,.advanced select){background:var(--key);color:var(--ink);border-radius:6px}
+#panel #tabs .on{box-shadow:0 1px 3px #0002;font-weight:600}
+#panel #save,#quick button.on,nav button.on{background:var(--ink);color:var(--paper);border-radius:7px}
+#presetActions{display:flex;gap:4px;flex:none}
+#presetActions button{padding:8px 1px;margin:0;font-size:12px;flex:1;gap:3px;white-space:nowrap}
+#sendRef,.presets #choose:after{color:var(--accent)}
+#lightTools:not([hidden]){display:grid;flex:none;padding:4px 12px}
+#lightTools :is(#auto,#glare){background:transparent;padding:7px 1px;margin:0;border-radius:0}
+#lightTools #glare{border-top:1px solid var(--line)}
+#panel input[type=range]{background:linear-gradient(to right,var(--muted) var(--p),var(--line) var(--p)) center/100% 2px no-repeat}
+#panel input::-webkit-slider-thumb{width:11px;height:11px;background:var(--ink)}
+#overlay,#photoInfo{background:none;color:white}
+#overlay button{background:#12121499}
+#overlay>div:first-child{justify-content:flex-start}
+#overlay #expand{margin-left:auto}
+#overlay #wideBtn{margin-left:auto}
+#toast,dialog,.lightUI #options select,.lightUI #dock button:not(.on),.lightUI #rail button:not(.on){color:#fafafa}
+@media(max-width:820px){
+ #overlay #wideBtn{display:none}
+ #bar{gap:4px;padding:6px}
+ #bar button{padding:0 7px}
+ #bar #bgToggle{font-size:0;gap:3px}
+ #bar :is(#left,#right){width:29px;flex:none}
+}
+@media(min-width:821px){
+ main:not(.focused),main.focused{gap:24px;padding:16px 24px;min-height:0}
+ main:not(.focused){--tools:44px clamp(262px,22vw,325px);--gallery:clamp(135px,18vw,300px);grid-template-rows:minmax(0,1fr)}
+ #mat{display:grid;position:relative;place-items:center;grid-template:minmax(0,1fr)/minmax(0,1fr);min-width:0;min-height:0}
+ .focused #mat{grid-area:1/2/2/3}
+ main.focused.leftOff #mat{grid-column:1}
+ main #mat #stage:not(.full){grid-area:1/1/2/2;width:var(--frameW,100%);height:var(--frameH,100%);min-height:0}
+ #mat #stage,#mat #viewport,#mat #overlay{border-radius:0}
+ #mat #stage.hasFilm{--film-height:68px}
+ #mat #stage #viewport canvas{object-fit:contain;object-position:center}
+ #mat #overlay{padding:11px}
+ #mat #overlay button{border-radius:7px;height:34px;min-width:34px;padding:0 9px;gap:5px;font-size:12px;width:auto}
+ #mat #overlay svg{width:16px;height:16px;display:block}
+ #mat #overlay #expand{margin-left:0}
+ #mat .compactFrame #overlay button{padding:0 7px;gap:0;font-size:0}
+ #mat .compactFrame #wideBtn span{display:none}
+ #mat .tinyFrame #overlay>div:first-child{flex-wrap:wrap}
+ #mat>button{position:absolute;top:50%;transform:translateY(-50%);width:24px;height:60px;background:transparent;padding:0;border:none;box-shadow:none;color:var(--muted);z-index:2}
+ #mat>button svg{width:14px;height:20px}
+ #mat>button:hover{color:var(--ink)}
+ #mat>#left{left:-24px}
+ #mat>#right{right:-24px}
+ #mat:has(.full)>button,body:has(main.wide) #bar,main.wide :is(nav,aside,#panel header,#panel footer,#apply,#right,#film,#focusBtn){display:none}
+ main.wide:not(.focused){position:fixed;inset:0;max-width:none;height:100dvh;z-index:3;grid-template-columns:clamp(275px,23vw,340px) minmax(0,1fr)}
+ main.wide.leftOff:not(.focused){grid-template-columns:minmax(0,1fr)}
+ main.wide #mat #stage.hasFilm{--film-height:0px}
+ #panel{padding:0}
+ #identity strong{font-size:23px;letter-spacing:-1px}
+ #edit{margin-top:13px;gap:9px;padding:0 2px 6px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+ #edit h1{font-size:16px;font-weight:550;letter-spacing:-.03em}
+ #panel .presets{padding:6px 9px}
+ #edit #sliders{gap:8px;padding:12px 14px}
+ #panel footer{margin-top:8px}
+ #panel footer button,.resetRow #reset{height:38px;border-radius:7px;font-size:13px}
+ nav button{box-shadow:none;border-radius:7px}
+ nav button:hover{background:var(--key)}
+ #tools{gap:7px}
+ aside{gap:12px;grid-template-rows:minmax(0,1fr) 58px}
+ #tiles{gap:7px}
+ #tiles button{border-radius:8px}
+ aside #collection{box-shadow:none;background:var(--surface);color:var(--ink);border-radius:8px;padding:0 12px;display:flex;justify-content:space-between}
+ #collection .row,#collection #stack,#stack div{position:static;transform:none;inset:auto;font-size:13px}
+ #stack img,#collection b{display:none}
+ #stack div{flex-direction:row;gap:4px;box-shadow:none;background:none;color:var(--muted);aspect-ratio:auto}
+ #stack #count{font-size:13px}
+}
+#mark svg g,#mobileAvatar svg g{stroke:currentColor}
+#tiles button[data-i=plus]{background:var(--surface);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+#panel footer{background:var(--paper)}
+#options p,#dock output{color:var(--muted)}
+#panel .advanced{border-color:var(--line)}
+#bar #projects{max-width:50vw}
+#panel :is(#add,#reset,#saveRecipe,#apply,#sendRef,#folderFilter,#addFolder):hover,#tiles button[data-i=plus]:hover{box-shadow:inset 0 0 0 1px var(--muted);filter:none}
+#bar :is(#left,#right){color:var(--ink);background:transparent}
+#mat #stage.full{width:auto;height:auto}
+@media(min-width:821px){
+ #edit{scrollbar-width:none}
+ #mat .compactFrame #overlay #wideBtn{font-size:0}
+ #mat #stage.full #overlay #wideBtn span{display:inline;font-size:12px}
+ #mat #stage.full #overlay #wideBtn{gap:6px}
+ #bar #importTop{margin-left:auto}
+ body:has(main.leftOff,main.focused) #backgrounds{margin-left:0}
+}
