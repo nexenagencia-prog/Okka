@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),stage=$('stage'),modal=$('modal'),article=modal.querySelector('article'),canvas=$('preview'),ctx=canvas.getContext('2d')
 const paths={
+skin:'M14.1 4.4A7.3 7.3 0 0 0 2 10c0 5.6 3.6 10.5 7.6 10.5M6 10h.5m5 0h.5M7.3 14.5q1.7 1.5 3.4 0M19 1.7c.4 2.6 1.1 3.3 3.7 3.7C20.1 5.8 19.4 6.5 19 9c-.4-2.5-1.1-3.2-3.7-3.6C17.9 5 18.6 4.3 19 1.7ZM15 16.8l5.8-6a1.2 1.2 0 0 1 1.8 1.6L17 19m-2-2.2c-3.1 0-1.7 3.2-4 4.8 4.1.6 6.2-.4 6-2.6z',
 mask:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4',
 plus:'M12 4v16M4 12h16',close:'M5 5l14 14M19 5L5 19',help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2M12 17v.2',
 reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',layers:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
@@ -119,7 +120,7 @@ function paint(){
  if(!pic)return
  let s=current.s
  if(!edited)edited=grade(new ImageData(pic.data.slice(),pic.width,pic.height),s,styles[s.preset],ev)
- ctx.putImageData(edited,0,0);film.live(current,canvas);drawGuides()
+ ctx.putImageData(edited,0,0);film.live(current,canvas);liveTile();drawGuides()
  })}
 function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s=settingsFor(n,current.s);if(pic)reframe();controls();change();refreshFocus()}
@@ -148,9 +149,12 @@ function skinControls(s){
  }
  input.oninput=()=>{s.skin[s.skin.level]=Number(input.value);sync();change()}
  box.append(title,row,control)
- const spot=button(box,'Remover manchas',()=>focusMode(true,'heal'))
- spot.id='healTool'
- $('sliders').append(box);sync()
+ const actions=document.createElement('div')
+ actions.className='row'
+ button(actions,'Remover manchas',()=>focusMode(true,'heal'))
+ button(actions,'Concluir',()=>focusMode(false),true).id='finishSkin'
+ box.append(actions)
+ $('options').append(box);sync()
 }
 function controls(){
  $('lightTools').hidden=tab!=='Luz'
@@ -165,7 +169,13 @@ function controls(){
  function update(){let v=+input.value;l.querySelector('output').value=k==='exposure'?(v/50).toFixed(2)+' EV':v+(k==='mix'?'%':'');input.style.setProperty('--p',(v-input.min)/(100-input.min)*100+'%')}
  input.oninput=()=>{current.s[k]=+input.value;update();change()};input.ondblclick=()=>{input.value=clean()[k];input.oninput()};update();$('sliders').append(l)
  }
- if(tab==='Detalhe')skinControls(current.s)
+ if(tab==='Detalhe'){
+  const actions=document.createElement('div')
+  actions.id='detailRetouch'
+  button(actions,'Tratamento de pele',()=>focusMode(true,'skin'))
+  button(actions,'Remover manchas',()=>focusMode(true,'heal')).id='healTool'
+  $('sliders').append(actions)
+ }
  if(tab==='Cor'||tab==='Luz')advancedColor()
 }
 let cache=new Map(),queue=[],active=0
@@ -182,10 +192,94 @@ async function run(){
 }
 function thumb(p,img){img.alt=p.name;if(typeof p.file==='string')img.src=p.file;else{queue.push([p,img]);queueMicrotask(run)}}
 function tile(parent,n){let p=photos[n],b=button(parent,'',()=>{modal.close();openPhoto(n)});b.className='tile'+(n===index?' on':'');b.title=p.name;let img=new Image();b.append(img);thumb(p,img)}
+const sideList=$('tiles'),nearby=new Set()
+let sidePhotos,sideSelected,dragTiles,skipTileClick=false
+sideList.setAttribute('role','group')
+sideList.setAttribute('aria-label','Fotos da coleção')
+function slideToTile(){
+ if(!sideSelected||!sideList.clientWidth)return
+ const b=sideSelected
+ if(desktop.matches){
+  const delta=b.offsetTop+b.offsetHeight-sideList.clientHeight-sideList.scrollTop
+  if(b.offsetTop<sideList.scrollTop)sideList.scrollTop=b.offsetTop
+  else if(delta>0)sideList.scrollTop+=delta
+ }else{
+  const delta=b.offsetLeft+b.offsetWidth-sideList.clientWidth-sideList.scrollLeft
+  if(b.offsetLeft<sideList.scrollLeft)sideList.scrollLeft=b.offsetLeft
+  else if(delta>0)sideList.scrollLeft+=delta
+ }
+}
+new ResizeObserver(slideToTile).observe(sideList)
+function liveTile(){
+ if(!sideSelected||!nearby.has(sideSelected)||!edited)return
+ const b=sideSelected
+ let c=b.querySelector('canvas')
+ if(!c){
+  c=document.createElement('canvas')
+  b.replaceChildren(c)
+ }
+ const scale=Math.min(1,320/Math.max(canvas.width,canvas.height))
+ c.width=Math.round(canvas.width*scale);c.height=Math.round(canvas.height*scale)
+ c.getContext('2d').drawImage(canvas,0,0,c.width,c.height)
+}
+function loadTile(b){
+ if(b===sideSelected&&edited){liveTile();return}
+ const img=new Image(),p=b.photo
+ img.draggable=false
+ img.onload=()=>{
+  if(!img.isConnected||!nearby.has(b))return
+  const c=surface(img,p.rot,320,p.s.angle)
+  const data=pixels(c)
+  c.getContext('2d').putImageData(grade(data,p.s,styles[p.s.preset],meter(data.data)),0,0)
+  b.replaceChildren(c)
+ }
+ b.replaceChildren(img);thumb(p,img)
+}
+const visibleTiles=new IntersectionObserver(items=>{
+ for(const item of items){
+  const b=item.target
+  if(!b.isConnected)continue
+  if(item.isIntersecting){nearby.add(b);loadTile(b)}
+  else{nearby.delete(b);b.replaceChildren()}
+ }
+},{root:sideList,rootMargin:'180px'})
+sideList.onpointerdown=e=>{
+ skipTileClick=false
+ if(e.pointerType==='mouse'&&e.button===0&&e.target.closest('button')){
+  dragTiles={id:e.pointerId,start:desktop.matches?e.clientY:e.clientX,scroll:desktop.matches?sideList.scrollTop:sideList.scrollLeft}
+ }
+}
+sideList.onpointermove=e=>{
+ if(dragTiles?.id!==e.pointerId||!(e.buttons&1))return
+ const delta=dragTiles.start-(desktop.matches?e.clientY:e.clientX)
+ if(!skipTileClick&&Math.abs(delta)<5)return
+ skipTileClick=true
+ sideList.setPointerCapture(e.pointerId)
+ sideList[desktop.matches?'scrollTop':'scrollLeft']=dragTiles.scroll+delta
+}
+sideList.onpointerup=sideList.onpointercancel=sideList.onlostpointercapture=()=>{dragTiles=null}
+sideList.addEventListener('click',e=>{if(skipTileClick&&e.detail){e.stopPropagation();skipTileClick=false}},true)
 function gallery(){
- queue=[];$('tiles').replaceChildren()
- for(let j=1;j<=4;j++)if(j<photos.length)tile($('tiles'),(index+j)%photos.length);else{let b=button($('tiles'),'',importFiles);b.dataset.i='plus';b.title='Importar foto'}
- document.querySelectorAll('#stack img').forEach((im,j)=>thumb(photos[(j+[3,1,4][j])%photos.length],im));icons()
+ if(sidePhotos!==photos||sideList.childElementCount!==photos.length+1){
+  sidePhotos=photos;visibleTiles.disconnect();nearby.clear();queue=[]
+  sideList.replaceChildren()
+  const frag=document.createDocumentFragment()
+  photos.forEach((p,n)=>{
+   const b=button(frag,'',()=>{if(n!==index)openPhoto(n)})
+   b.photo=p;b.className='tile';b.title=p.name
+   b.setAttribute('aria-label',(n+1)+' · '+p.name)
+   visibleTiles.observe(b)
+  })
+  sideList.append(frag)
+  const more=button(sideList,'',importFiles)
+  more.dataset.i='plus';more.title='Importar foto';more.setAttribute('aria-label',more.title)
+  icons()
+ }
+ sideSelected?.removeAttribute('aria-current')
+ sideSelected=sideList.children[index]
+ sideSelected.setAttribute('aria-current','true')
+ slideToTile()
+ document.querySelectorAll('#stack img').forEach((im,j)=>thumb(photos[(j+[3,1,4][j])%photos.length],im))
 }
 function collection(){
  let start=Math.floor(index/24)*24
@@ -430,7 +524,7 @@ function rotate(turns=1){
  current.rot=(current.rot+turns)%4
  openPhoto(index)
 }
-for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
+for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Tratamento de pele',()=>focusMode(true,'skin')],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
  let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
 $('glare').onclick=()=>{
  if(current.s.glare)delete current.s.glare
@@ -472,7 +566,7 @@ $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncCompari
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('rotatePhoto').onclick=rotate
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
-$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush,spots:p.s.spots});controls();scheduleSave();syncFilm(true);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
+$('apply').onclick=()=>{show('Aplicar ao lote?','<p>Substituir os ajustes das '+photos.length+' fotos pelos desta imagem? O ângulo e as máscaras de cada foto serão mantidos.</p>');button(article,'Aplicar em todas',()=>{for(let p of photos)p.s=structuredClone({...current.s,angle:p.s.angle,gradient:p.s.gradient,radial:p.s.radial,brush:p.s.brush,spots:p.s.spots});controls();scheduleSave();syncFilm(true);for(const b of nearby)loadTile(b);paint();modal.close();notify('Ajustes aplicados a '+photos.length+' fotos')})}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
 window.onkeydown=e=>{if(modal.open)return
  if(e.key==='Escape'&&!palette.hidden){showPalette(false);$('bgToggle').focus();return}

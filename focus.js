@@ -19,7 +19,7 @@ function focusMode(on,next='tone'){
  main.classList.remove("leftOff","rightOff");togglePanels()
  stage.classList.remove('full','zoomed')
  main.classList.toggle('focused',on)
- main.classList.toggle('maskEditing',on&&(next==='grad'||next==='heal'))
+ main.classList.toggle('maskEditing',on&&(next==='grad'||next==='heal'||next==='skin'))
  $('rail').hidden=$('dock').hidden=!on
  $('focusBtn').setAttribute('aria-pressed',on)
  mode=next;spotHover=null;gesture=guideLine=null;before=false;pendingOwner=null;eraser=false
@@ -42,7 +42,7 @@ function refreshFocus(){
  options()
  const rail=$('looks'),scroll=rail.scrollTop,version=++railVersion
  rail.replaceChildren()
- if(!pic||mode==='grad'||mode==='heal')return
+ if(!pic||mode==='grad'||mode==='heal'||mode==='skin')return
  const mini=pixels(surface(baseCanvas,0,140,current.s.angle)),snap={...current.s},light=ev
  const pending=[]
  for(const n of ['Original','1B','1C',...cinemaInfo.keys(),...customNames().reverse(),...Array.from(recipes.keys()).reverse()]){
@@ -69,7 +69,7 @@ function options(){
  for(const key of ['grad','angle','tone'])$(key+'Tool').classList.toggle('on',mode===key)
  const el=$('options');el.replaceChildren()
  if(!pic){
-  if(mode==='grad'||mode==='heal')button(el,'Voltar aos ajustes',()=>focusMode(false),true)
+  if(mode==='grad'||mode==='heal'||mode==='skin')button(el,'Voltar aos ajustes',()=>focusMode(false),true)
   return
  }
  function slider(title,min,max,step,value,suffix,fn){
@@ -86,6 +86,7 @@ function options(){
  }
  const s=current.s
  function note(t){let p=document.createElement('p');p.textContent=t;el.append(p)}
+ if(mode==='skin'){skinControls(s);return}
  if(mode==='tone'){
   if(s.preset==='Original')note('Escolha um preset na lista. Segure a foto para comparar.')
   else slider('Intensidade',0,100,1,s.mix,'%',v=>{s.mix=v;controls();change()})
@@ -181,7 +182,10 @@ function dimensions(){
  return [canvas.width*r,canvas.height*r]
 }
 function drawGuides(){
- const active=focusing()&&mode!=='tone'&&!!pic
+ const [iw,ih]=dimensions()
+ viewport.style.setProperty('--clipX',Math.max(0,(viewport.clientWidth-iw)/2)+'px')
+ viewport.style.setProperty('--clipY',Math.max(0,(viewport.clientHeight-ih)/2)+'px')
+ const active=focusing()&&mode!=='tone'&&mode!=='skin'&&!!pic
  stage.classList.toggle('drawing',active)
  guides.style.display=active?'block':'none'
  if(!active)return
