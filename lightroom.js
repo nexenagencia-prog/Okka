@@ -42,7 +42,7 @@ function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
  })
- for(const p of importedLooks)registerLook(p.id,p.title,'Lightroom · '+p.title,p.look,lrKeys)
+ for(const p of importedLooks)registerLook(p.id,p.title,'XMP importados · '+p.title,p.look,lrKeys)
 }
 function openCollection(key){
  $('folderFilter').value=key
@@ -112,13 +112,13 @@ function parseLook(xml,fileName){
  const title=(node('Name')?.getElementsByTagNameNS(rdf,'li')[0]?.textContent.trim()||read('Name')||fileName.replace(/\.xmp$/i,'')).slice(0,70)
  return {title,id:'lr-'+crypto.randomUUID(),look}
 }
-$('lightroom').onclick=()=>{
- show('Lightroom',`<div id="lrMenu"><button class="on" id="pickXmp">Importar presets .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
- <p>Escolha arquivos do dispositivo. O Okka aproxima luz, cor, HSL e curvas. Máscaras, perfis e efeitos exclusivos da Adobe ficam de fora.</p>
+$('xmpImport').onclick=()=>{
+ show('Importar presets XMP',`<div id="lrMenu"><button class="on" id="pickXmp">Escolher arquivos .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
+ <p>Selecione um ou mais arquivos do dispositivo. O Okka aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
  <label for="lrSelect">Cinema 2026</label><select id="lrSelect"></select><p id="lrNote"></p>
  <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar os 10 .zip</button></div>
- <small>Interpretações originais do Okka. No Lightroom, use Importar predefinições. O resultado pode variar entre os editores.</small></div>`)
+ <small>Interpretações originais do Okka. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
  seasonData.forEach(([name],i)=>list.add(new Option(name,i)))
  list.selectedIndex=Math.max(0,seasonKeys.indexOf(current.s.preset))
@@ -149,11 +149,11 @@ $('lightroom').onclick=()=>{
    try{localStorage.setItem(lrStorage,JSON.stringify(next))}
    catch{status.textContent='Sem espaço para salvar. Nenhum preset foi importado.';return}
    importedLooks=next
-   for(const p of results)registerLook(p.id,p.title,'Lightroom · '+p.title,p.look,lrKeys)
+   for(const p of results)registerLook(p.id,p.title,'XMP importados · '+p.title,p.look,lrKeys)
    fillFolders($('folderFilter'),true)
    openCollection('lr')
    $('quick').scrollTop=$('quick').scrollHeight
-   if(!errors.length&&pick.isConnected){modal.close();notify('Importados em Presets → Lightroom · '+results.length);return}
+   if(!errors.length&&pick.isConnected){modal.close();notify('Importados em Presets → XMP importados · '+results.length);return}
   }
   status.textContent='Importados: '+results.length+'\n'+errors.join('\n')
  }

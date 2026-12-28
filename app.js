@@ -199,7 +199,7 @@ function fillFolders(select,all){
  if(all){
   select.add(new Option('Todos os presets','*'))
   select.add(new Option('Cinema 2026','season'))
-  if(importedLooks.length)select.add(new Option('Lightroom','lr'))
+  if(importedLooks.length)select.add(new Option('XMP importados','lr'))
  }
  select.add(new Option('Meus presets',''))
  for(const f of catalog.folders)select.add(new Option(f.name,f.id))

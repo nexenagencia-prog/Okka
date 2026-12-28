@@ -349,7 +349,7 @@ body,#bar,main,#mat #stage,#mat #viewport,#mat #sourceFrame{background:var(--pap
 #lrActions{display:none}
 .expanded #lrActions{display:flex;gap:6px}
 #panel #lrActions button{flex:1;padding:9px 2px;font-size:12px;border-radius:6px;background:var(--key);color:var(--ink)}
-#panel #lrActions #season{color:var(--accent)}
+#panel #lrActions #season{color:var(--accent);flex:0 0 40%}
 #lrMenu{display:grid;gap:12px;min-width:0}
 #lrMenu :is(select,button){font-size:14px;padding:12px;border-radius:8px;width:100%;min-width:0}
 #lrMenu :is(select,button:not(.on)){background:#313135;color:white;border:0}
