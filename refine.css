@@ -69,3 +69,12 @@ main:not(.focused):not(.wide) aside{grid-template-rows:30px minmax(0,1fr) 58px;g
 #rt .ring{border-color:#fff;box-shadow:0 0 0 1px #0008}
 #rt .settings,#rt .type{overscroll-behavior:contain}
 #rt button{touch-action:manipulation}
+#rt .proTools,#rt .proChoices{display:flex;gap:6px;margin-bottom:7px}
+#rt .proChoices[hidden]{display:none}
+#rt .proTools button,#rt .proChoices button{flex:1}
+#rt .proTools button{background:#e8e8e8;color:#161616;font-weight:500}
+#rt .proStatus{display:block;font-variant-numeric:tabular-nums;margin:4px 0 10px}
+#rt .proChoices button{background:#302c29;color:#f6e0d0}
+#rt .proChoices button[aria-pressed=true]{background:#51463d;border-color:#b59b86;color:white}
+#rt .beauty{margin-bottom:8px}
+#rt .type{max-height:154px}

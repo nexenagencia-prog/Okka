@@ -2,7 +2,7 @@ function openRetouch(){
  if(!pic)return notify('Aguarde a foto carregar.')
  const photo=current,dialog=document.createElement('dialog')
  dialog.id='rt';dialog.setAttribute('aria-label','Retouch Pro')
- dialog.innerHTML='<header><button data-id="return" class="returnArrow" aria-label="Voltar ao editor"></button><strong>Retouch Pro</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><div class="beauty"><button data-id="crisp">Crisp &amp; Shine</button><button data-id="natural">Pele natural</button></div><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="tone">Ver tons</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="spotsPanel">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
+ dialog.innerHTML='<header><button data-id="return" class="returnArrow" aria-label="Voltar ao editor"></button><strong>Retouch Pro</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><div class="proTools"><button data-id="proLooks">Pro · Estilos</button><button data-id="upscale">Upscale 2×</button></div><div class="proChoices"><button data-id="glass">Glass Skin</button><button data-id="matte">Editorial Matte</button></div><small class="proStatus" role="status"></small><div class="beauty"><button data-id="crisp">Crisp &amp; Shine</button><button data-id="natural">Pele natural</button></div><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="tone">Ver tons</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="spotsPanel">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
  document.body.append(dialog)
  const q=sel=>dialog.querySelector(sel),btn=id=>q('[data-id="'+id+'"]'),area=q('.work'),view=q('canvas'),ring=q('.ring'),g=view.getContext('2d')
  const base=grade(new ImageData(pic.data.slice(),pic.width,pic.height),{...photo.s,retouch:null},styles[photo.s.preset],ev)
@@ -11,11 +11,11 @@ function openRetouch(){
  const cache={}
  let detail=false,tone=false
  const history=[],again=[],controls={}
- let data=structuredClone(photo.s.retouch||{}),key='skin',action='paint',radius=4,mask=false,compare=false,zoom=1,x=0,y=0,drag=null,frame=0
+ let data=structuredClone(photo.s.retouch||{}),key=data.finish?.style?'finish':'skin',action='paint',radius=4,mask=false,compare=false,zoom=1,x=0,y=0,drag=null,frame=0
  const layer=()=>data[key]??={amount:tools[key][1],soft:70,strokes:[]}
  function save(){history.push(JSON.stringify(data));if(history.length>35)history.shift();again.length=0}
  function travel(a,b){if(!a.length)return;b.push(JSON.stringify(data));data=JSON.parse(a.pop());sync()}
- function render(){
+ function renderRetouch(){
   frame=0
   if(compare&&!detail&&!tone){g.putImageData(base,0,0);return}
   const result=retouchPortrait(new ImageData(base.data.slice(),w,h),compare?{}:data,cache)
@@ -33,7 +33,7 @@ function openRetouch(){
   }
   g.putImageData(result,0,0)
  }
- function paintSoon(){if(!frame)frame=requestAnimationFrame(render)}
+ function paintSoon(){if(!frame)frame=requestAnimationFrame(renderRetouch)}
  function fit(){
   const W=area.clientWidth,H=area.clientHeight,k=Math.min(W/w,H/h)*zoom
   x=clamp(x,-Math.max(0,w*k-W)/2,Math.max(0,w*k-W)/2)
@@ -45,7 +45,9 @@ function openRetouch(){
   const l=layer()
   btn('detail').setAttribute('aria-pressed',detail)
   btn('tone').setAttribute('aria-pressed',tone)
-  for(const id of ['crisp','natural'])btn(id).setAttribute('aria-pressed',data.finish?.style===id&&data.finish.auto)
+  for(const id of ['crisp','natural','glass','matte'])btn(id).setAttribute('aria-pressed',data.finish?.style===id&&data.finish.auto)
+  const special=key==='finish'&&['glass','matte'].includes(l.style)
+  for(const k of ['glow','depth','warmth','grain'])controls[k].parentElement.style.display=special?'grid':'none'
   controls.pores.parentElement.hidden=!['skin','finish'].includes(key)
   controls.pores.parentElement.style.display=['skin','finish'].includes(key)?'grid':'none' 
   for(const id of Object.keys(tools)){
@@ -59,21 +61,21 @@ function openRetouch(){
    input.value=id==='radius'?radius:(l[id]??100);input.previousSibling.value=input.value+'%'
    input.style.setProperty('--p',100*(+input.value-input.min)/(input.max-input.min)+'%')
   }
-  q('.hint').textContent=tools[key][2]
+  q('.hint').textContent=special?'O estilo altera a foto inteira. A máscara e o pincel refinam o tratamento da pele.':tools[key][2]
   q('.work small').textContent=compare?'Antes do retoque':action==='pan'?'Arraste a imagem ampliada':key==='finish'&&l.auto?'Ajuste a intensidade ou refine a máscara':tools[key][0]+' · '+(action==='erase'?'Apague o efeito':l.strokes.length?'Intensidade '+l.amount+'%':'Pinte sobre a foto')
   view.style.cursor=action==='pan'?'grab':'crosshair';ring.hidden=true;paintSoon()
  }
  for(const [id,[name]] of Object.entries(tools)){
   const b=button(q('.type'),name,()=>{key=id;radius=id==='hair'?.5:id==='heal'?1.1:id==='eyes'||id==='teeth'||id==='white'?1.6:4;action='paint';compare=tone=detail=mask=false;sync()});b.dataset.id=id
  }
- for(const [id,label,min,max,step] of [['radius','Raio do pincel',.3,18,.1],['amount','Intensidade',0,100,1],['pores','Microtextura · poros',50,145,1],['soft','Suavidade da borda',1,100,1]]){
+ for(const [id,label,min,max,step] of [['radius','Raio do pincel',.3,18,.1],['amount','Intensidade',0,100,1],['pores','Microtextura · poros',50,145,1],['glow','Brilho',0,100,1],['depth','Contraste',0,100,1],['warmth','Calor',0,100,1],['grain','Grão fino',0,100,1],['soft','Suavidade da borda',1,100,1]]){
   const row=document.createElement('label');row.innerHTML=label+'<output></output><input type="range">'
   const input=controls[id]=row.lastChild;Object.assign(input,{min,max,step});input.setAttribute('aria-label',label)
   input.onpointerdown=()=>{if(id!=='radius')save()}
   input.onkeydown=e=>{if(e.key.startsWith('Arrow')&&!e.repeat&&id!=='radius')save()}
   input.oninput=()=>{if(id==='radius')radius=+input.value;else layer()[id]=+input.value
    compare=false
-   if(id==='amount'||id==='pores')mask=tone=detail=false
+   if(id!=='radius'&&id!=='soft')mask=tone=detail=false
    sync()
    if(id==='radius'){
     const r=view.getBoundingClientRect()
@@ -83,11 +85,40 @@ function openRetouch(){
   q('.ranges').append(row)
  }
  for(const id of ['paint','erase','pan'])btn(id).onclick=()=>{action=id;compare=false;if(id==='pan'&&zoom===1){zoom=2;fit()}sync()}
- for(const id of ['crisp','natural'])btn(id).onclick=()=>{
+ for(const id of ['crisp','natural','glass','matte'])btn(id).onclick=()=>{
   save();key='finish';action='paint';compare=mask=tone=detail=false
-  const l=layer();l.auto=true;l.style=id;l.amount=id==='crisp'?68:62;l.pores=100
+  const l=layer();l.auto=true;l.style=id;l.amount=({crisp:68,natural:62,glass:78,matte:83})[id];l.pores=id==='glass'?108:id==='matte'?116:100
+  Object.assign(l,{glow:id==='glass'?65:35,depth:55,warmth:id==='glass'?55:36,grain:id==='matte'?32:0})
   if(!l.strokes.length)l.strokes.push({points:[],radius:0})
   sync()
+ }
+ btn('proLooks').onclick=()=>{
+  const el=q('.proChoices');el.hidden=!el.hidden
+  btn('proLooks').setAttribute('aria-expanded',!el.hidden)
+ }
+ btn('proLooks').setAttribute('aria-expanded','true')
+ const [,,ow,oh]=bounds(...$('format').textContent.split(' × ').map(Number),photo.s.crop)
+ const [uw,uh]=outputDimensions(ow,oh,'enlarge',false)
+ const info=q('.proStatus')
+ const possible=uw>ow&&uh>oh
+ if(uw!==ow*2||uh!==oh*2)btn("upscale").textContent="Upscale"
+ info.textContent=possible?'PNG · '+ow+' × '+oh+' → '+uw+' × '+uh:'Limite de 6000 px atingido. Use a exportação original.'
+ btn('upscale').disabled=!possible
+ btn('upscale').title='Baixar cópia ampliada com os ajustes atuais'
+ btn('upscale').onclick=async()=>{
+  const b=btn('upscale')
+  b.disabled=true;info.textContent='Preparando cópia ampliada…'
+  let worker
+  try{
+   const s=structuredClone(photo.s)
+   s.retouch=structuredClone(Object.fromEntries(Object.entries(data).filter(([,l])=>l.strokes.length)))
+   worker=new Worker('engine.js')
+   const blob=await render({...photo,s},worker,{kind:'enlarge',png:true})
+   if(!dialog.open)return
+   download(blob,photo.name.replace(/\.[^.]+$/,'')+'-NEO1-'+uw+'x'+uh+'.png')
+   info.textContent='Download solicitado · PNG '+uw+' × '+uh
+  }catch(err){console.error(err);info.textContent='Falha na ampliação. Confira a memória do dispositivo.'}
+  finally{worker?.terminate();b.disabled=false}
  }
  btn('tone').onclick=()=>{tone=!tone;detail=mask=false;sync()}
  btn('detail').onclick=()=>{tone=false;detail=!detail;mask=false;sync()}

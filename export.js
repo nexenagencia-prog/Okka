@@ -12,7 +12,7 @@ function archive(){
  bytes+=30+str.length+blob.size
  },finish(){let count=entries.length/4;return new Blob([...parts,...entries,pack([0x06054b50,4],[0,4],[count,2],[count,2],[entries.reduce((s,e)=>s+e.length,0),4],[bytes,4],[0,2])],{type:'application/zip'})}}
 }
-async function render(p,worker,{kind='extreme',square=false,logo=null}={}){
+async function render(p,worker,{kind='extreme',square=false,logo=null,png=false}={}){
  const img=await decode(p.file),max=p.s.crop?Infinity:outputSizes[kind][1]
  const short=Math.min(img.width,img.height),long=Math.max(img.width,img.height)
  let c=framed(img,p,square?max*long/short:max)
@@ -33,10 +33,11 @@ async function render(p,worker,{kind='extreme',square=false,logo=null}={}){
   const [w,h]=outputDimensions(out.width,out.height,kind,false)
   const scaled=document.createElement('canvas');scaled.width=w;scaled.height=h
   const g=scaled.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(out,0,0,w,h)
+  if(png)sharpenUpscale(g,w,h)
   out=scaled
  }
  if(logo)stampLogo(out,logo)
- return await new Promise((ok,no)=>out.toBlob(b=>b?ok(b):no(Error()),'image/jpeg',outputSizes[kind][2]))
+ return await new Promise((ok,no)=>out.toBlob(b=>b?ok(b):no(Error()),png?'image/png':'image/jpeg',outputSizes[kind][2]))
  }finally{c.width=c.height=1}
 }
 function download(b,n){let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000)}
@@ -262,5 +263,27 @@ function logoTools(form){
    file.focus();return false
   }
   return {...logo}
+ }
+}
+
+// Mild, bounded edge enhancement in strips to limit peak memory.
+function sharpenUpscale(ctx,w,h){
+ let carry
+ for(let y=0;y<h;y+=96){
+  const n=Math.min(96,h-y),top=y?1:0
+  const block=ctx.getImageData(0,y-top,w,n+top+(y+n<h?1:0))
+  const src=block.data.slice(),stride=w*4
+  if(carry)src.set(carry)
+  carry=src.slice((n+top-1)*stride,(n+top)*stride)
+  for(let row=top;row<top+n;row++){
+   if(!row||row===block.height-1)continue
+   for(let i=row*stride+4;i<(row+1)*stride-4;i+=4){
+    const k=i+1
+    const d=src[k]-(src[k-4]+src[k+4]+src[k-stride]+src[k+stride])*.25
+    const delta=clamp(d*.52,-6,6)
+    for(let c=0;c<3;c++)block.data[i+c]=src[i+c]+delta
+   }
+  }
+  ctx.putImageData(block,0,y-top,0,top,w,n)
  }
 }

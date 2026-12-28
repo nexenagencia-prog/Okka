@@ -415,6 +415,10 @@ function retouchPortrait(pic,layers,cache={}){
  for(const [id,layer] of active){
   if(!layer.amount||!layer.strokes.length)continue
   const mask=portraitMap(layer,cache.detail,w,h),amount=layer.amount/100
+  if(id==='finish'&&['matte','glass'].includes(layer.style)){
+   applyEditorial(d,cache.detail,cache.tone,mask,layer,w)
+   continue
+  }
   for(let j=0;j<mask.length;j++){
    if(!mask[j])continue
    const i=j*4,l=.25*d[i]+.65*d[i+1]+.1*d[i+2],k=amount*mask[j]/255
@@ -495,4 +499,35 @@ function portraitMap(layer,base,w,h){
   mask[i/4]=255*warm*clamp((g-b+12)/16)*clamp((y-18)/36)*clamp((254-y)/24)
  }
  return brushMap(layer,w,h,mask)
+}
+
+// The global grade and local texture correction share an intensity control.
+// Keep texture separate from the low-frequency color and lighting.
+function applyEditorial(d,f,t,mask,layer,w){
+ const matte=layer.style==='matte',strength=layer.amount/100
+ const warmth=(layer.warmth??50)/50,glow=(layer.glow??50)/50,depth=(layer.depth??50)/50
+ const pores=(layer.pores??100)/100,noise=(layer.grain??0)/100
+ let seed=371
+ for(let j=0;j<mask.length;j++){
+  const i=j*4,y=.25*d[i]+.65*d[i+1]+.1*d[i+2],l=y/255
+  const fine=.25*f[i]+.65*f[i+1]+.1*f[i+2]
+  const delta=.25*t[i]+.65*t[i+1]+.1*t[i+2]-fine
+  const mid=4*l*(1-l),skin=mask[j]/255,edge=1/(1+(delta/22)**4)
+  const highlight=clamp((y-98)/108)*clamp((251-y)/45)
+  const v=(j%w)/w-.5,u=Math.floor(j/w)/Math.ceil(mask.length/w)-.5
+  const light=matte?(-depth*(30*(1-l)+21*(u*u+v*v))*mid+glow*highlight*7+3*(1-l)**5):
+   (depth*(l-.44)*13+10)*mid+glow*highlight*(5+skin*19)
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0
+  const grain=(seed/4294967296-.5)*noise*15*mid
+  for(let c=0;c<3;c++){
+   const a=i+c,src=d[a],residual=src-f[a]
+   const detail=residual/(1+(residual/18)**2)
+   const color=mid*warmth*(matte?(c===0?3:c===1?0:-4):(c===0?9:c===1?1:-6))*(.36+.64*skin)
+   const local=skin*edge*((t[a]-f[a]-delta)*.53+delta*(matte?.14:.54))
+   const texture=detail*(skin*(pores-1)*1.8+(matte?.29:.13))
+   const chroma=(y-src)*(matte?.23:.09)
+   const adj=light+color+chroma+local+texture+grain
+   d[a]=src+strength*adj*clamp((adj>0?255-src:src)/23)
+  }
+ }
 }
