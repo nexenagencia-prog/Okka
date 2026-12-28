@@ -91,7 +91,7 @@ function snapshot(p,list,n){
 }
 function scheduleSave(){
  if(!project||!db)return
- clearTimeout(saveTimer);statusText.textContent='Salvando…'
+ clearTimeout(saveTimer);statusText.textContent=''
  saveTimer=setTimeout(flush,200)
 }
 function flush(){
@@ -99,7 +99,7 @@ function flush(){
  if(!project||!db)return
  const rev=++revision
  return write(snapshot(project,photos,index)).then(()=>{
-  if(rev===revision&&!saveTimer)statusText.textContent='Salvo neste navegador'
+  if(rev===revision&&!saveTimer)statusText.textContent=''
  },()=>{statusText.textContent='Falha ao salvar';notify('Não foi possível salvar. Exporte as fotos antes de sair.');return false})
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveTimer)flush()})
