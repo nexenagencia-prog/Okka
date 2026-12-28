@@ -98,23 +98,33 @@ function options(){
   select.value=maskKey;el.append(select)
   select.onchange=()=>{
    maskKey=select.value
-   if(effect==='soft'&&maskKey!=='radial')effect='blur'
    if(maskKey==='brush')eraser=false
    gesture=guideLine=null;options();drawGuides()
   }
-  const effects={blur:'Desfoque',power:'Exposição',light:'Iluminação',color:'Cor',sat:'Saturação',temp:'Temperatura',tint:'Matiz',shadow:'Sombras',high:'Realces',contrast:'Contraste'}
-  if(maskKey==='radial'&&s.radial)effects.soft='Suavidade'
+  const effects={blur:'Desfoque',brighten:'Clarear',darken:'Escurecer',power:'Exposição',light:'Iluminação',color:'Cor',sat:'Saturação',temp:'Temperatura',tint:'Matiz',shadow:'Sombras',high:'Realces',contrast:'Contraste'}
   if(!Object.hasOwn(effects,effect))effect='blur'
   const tool=document.createElement('select')
   tool.setAttribute('aria-label','Ajuste local')
   for(const [key,title] of Object.entries(effects))tool.add(new Option(title,key))
   tool.value=effect;el.append(tool)
-  tool.onchange=()=>{effect=tool.value;options()}
+  const direction=k=>k==='brighten'?1:k==='darken'?-1:0
+  tool.onchange=()=>{
+   effect=tool.value
+   const sign=direction(effect)
+   if(sign&&(existing||pendingEdited)){
+    m.light=sign*(Math.abs(m.light)||25)
+    update()
+   }
+   options()
+  }
   const existing=s[maskKey]
-  const defaults={blur:50,power:.5,light:25,color:35,sat:30,temp:25,tint:20,shadow:25,high:20,contrast:20,soft:45}
+  const defaults={blur:50,power:.5,light:25,color:35,sat:30,temp:25,tint:20,shadow:25,high:20,contrast:20}
   if(existing||pendingOwner!==s||pendingKind!==maskKey||!pendingEdited){
    pendingOwner=existing?null:s;pendingKind=maskKey;pendingEdited=false
-   pendingMask={...(maskKey==='radial'?{radial:true,circle:true,soft:45}:{}),[effect]:defaults[effect]}
+   pendingMask={soft:{radial:65,brush:65,gradient:85}[maskKey]}
+   if(maskKey==='radial')Object.assign(pendingMask,{radial:true,circle:true})
+   if(direction(effect))pendingMask.light=direction(effect)*25
+   else pendingMask[effect]=defaults[effect]
   }
   const m=existing||pendingMask
   const update=()=>{if(existing)change();else pendingEdited=true}
@@ -131,8 +141,16 @@ function options(){
    }
    el.append(picker)
   }
-  const ev=effect==='power',positive=['blur','color','soft'].includes(effect)
-  slider(effects[effect],ev?-3:positive?0:-100,ev?3:100,ev ? .05 : 1,m[effect]??(effect==='soft'?45:0),ev?' EV':'%',v=>{m[effect]=v;update()})
+  const sign=direction(effect),ev=effect==='power',positive=['blur','color'].includes(effect)
+  if(sign){
+   slider(effects[effect],0,100,1,Math.max(0,sign*(m.light||0)),'%',v=>{m.light=sign*v;update()})
+  }else{
+   slider(effects[effect],ev?-3:positive?0:-100,ev?3:100,ev ? .05 : 1,m[effect]??0,ev?' EV':'%',v=>{m[effect]=v;update()})
+  }
+  slider('Suavidade da borda',0,100,1,m.soft??{radial:45,brush:36,gradient:100}[maskKey],'%',v=>{
+   m.soft=v
+   if(existing){drawGuides();change()}
+  })
   if(maskKey==='brush'){
    slider('Tamanho',1,30,1,brushSize,'%',v=>brushSize=v)
    if(!existing)eraser=false
@@ -174,7 +192,9 @@ function drawGuides(){
   guides.replaceChildren()
   if(gesture){
    const pt=gesture.stroke.points.at(-1)
-   guides.innerHTML='<circle fill="none" cx="'+pt[0]*w+'" cy="'+pt[1]*h+'" r="'+brushSize*Math.min(w,h)/100+'"/>'
+   const radius=gesture.stroke.radius*Math.min(w,h)
+   const ring=(r,dash)=>'<circle fill="none" cx="'+pt[0]*w+'" cy="'+pt[1]*h+'" r="'+r+'" stroke-dasharray="'+dash+'"/>'
+   guides.innerHTML=ring(radius,'none')+ring(radius*(1-(g.soft??36)/100),'4 5')
   }
   return
  }
@@ -190,7 +210,8 @@ function drawGuides(){
   }
   if(mode==='grad'){
    const k=(w+h)/Math.max(1,Math.hypot(c-a,d-b)),u=(d-b)*k,v=(a-c)*k
-   for(let t of [0,.5,1]){
+   const half=(g.soft??100)/200
+   for(let t of [.5-half,.5,.5+half]){
     let x=a+t*(c-a),y=b+t*(d-b)
     result+=line(x-u,y-v,x+u,y+v,t===.5?.95:.55)
    }

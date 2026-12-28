@@ -180,6 +180,7 @@ function blurRGB(data,w,h,r){
 }
 function brushMap(m,w,h){
  const map=new Uint8Array(w*h)
+ const feather=Math.max(.001,(m.soft??36)/100)
  for(const stroke of m.strokes){
   const radius=Math.max(1,stroke.radius*Math.min(w,h))
   let prev
@@ -191,7 +192,9 @@ function brushMap(m,w,h){
     const u=a+dx*k/count,v=b+dy*k/count
     for(let j=Math.max(0,Math.floor(v-radius));j<Math.min(h,v+radius);j++)
      for(let i=Math.max(0,Math.floor(u-radius));i<Math.min(w,u+radius);i++){
-      let value=255*clamp((1-((i-u)**2+(j-v)**2)/radius**2)*1.7)
+      const distance2=((i-u)**2+(j-v)**2)/radius**2
+      // Preserve the original falloff on saved strokes until softness is edited.
+      const value=255*clamp(m.soft==null?(1-distance2)*1.7:(1-Math.sqrt(distance2))/feather)
       const idx=j*w+i
       map[idx]=stroke.erase?Math.min(map[idx],255-value):Math.max(map[idx],value)
      }
@@ -206,7 +209,7 @@ function localAdjust({data:d,width:w,height:h},m){
  const map=m.strokes?brushMap(m,w,h):null
  const dx=(m.x2-m.x1)*w,dy=(m.y2-m.y1)*h
  const blurred=m.blur?blurRGB(d,w,h,Math.max(1,Math.round(Math.min(w,h)*m.blur/4000))):null
- const radius=Math.max(1,Math.hypot(dx,dy)),soft=Math.max(.001,(m.soft??45)/100)
+ const radius=Math.max(1,Math.hypot(dx,dy)),soft=Math.max(.001,(m.soft??(m.radial?45:100))/100)
  const color=m.color?Number.parseInt((m.hueColor||'#ff9944').slice(1),16):0
  const rgb=[color>>16,(color>>8)&255,color&255],mid=.25*rgb[0]+.65*rgb[1]+.1*rgb[2]
  const chroma=rgb.map(v=>(v-mid)*(m.color||0)/100)
@@ -214,7 +217,15 @@ function localAdjust({data:d,width:w,height:h},m){
  const exposure=2**((m.power||0)/2.2)-1,temp=(m.temp||0)*.55,sat=(m.sat||0)/100
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x,j=i*4,u=x+.5-m.x1*w,v=y+.5-m.y1*h
-  let t=map?map[i]/255:m.radial?clamp((1-(m.circle?Math.sqrt(u*u+v*v)/radius:Math.sqrt((u/dx)**2+(v/dy)**2)))/soft):clamp(1-(u*dx+v*dy)/(dx*dx+dy*dy))
+  let t
+  if(map)t=map[i]/255
+  else if(m.radial){
+   const distance=m.circle?Math.sqrt(u*u+v*v)/radius:Math.sqrt((u/dx)**2+(v/dy)**2)
+   t=clamp((1-distance)/soft)
+  }else{
+   const along=(u*dx+v*dy)/(dx*dx+dy*dy)
+   t=clamp(.5+(.5-along)/soft)
+  }
   if(m.inverse)t=1-t
   if(!t)continue
   t=t*t*(3-2*t)
