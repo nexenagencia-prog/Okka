@@ -187,8 +187,8 @@ function blurRGB(data,w,h,r){
  }
  return out
 }
-function brushMap(m,w,h){
- const map=new Uint8Array(w*h)
+function brushMap(m,w,h,seed){
+ const map=seed||new Uint8Array(w*h)
  const feather=Math.max(.001,(m.soft??36)/100)
  for(const stroke of m.strokes){
   const radius=Math.max(1,stroke.radius*Math.min(w,h))
@@ -409,12 +409,12 @@ function retouchPortrait(pic,layers,cache={}){
  const {data:d,width:w,height:h}=pic
  const size=Math.min(w,h)
  const active=Object.entries(layers).filter(([,l])=>l.amount&&l.strokes.length)
- const need=active.some(([id])=>['skin','even','micro','under','eyes','red'].includes(id))
+ const need=active.length>0
  if(need)cache.detail??=blurRGB(d,w,h,Math.max(1,Math.round(size*.002)))
- if(active.some(([id])=>['skin','even','micro','under','red'].includes(id)))cache.tone??=blurRGB(d,w,h,Math.max(2,Math.round(size*.012)))
+ if(active.some(([id])=>['skin','even','micro','under','red','finish','heal','hair'].includes(id)))cache.tone??=blurRGB(d,w,h,Math.max(2,Math.round(size*.012)))
  for(const [id,layer] of active){
   if(!layer.amount||!layer.strokes.length)continue
-  const mask=brushMap(layer,w,h),amount=layer.amount/100
+  const mask=portraitMap(layer,cache.detail,w,h),amount=layer.amount/100
   for(let j=0;j<mask.length;j++){
    if(!mask[j])continue
    const i=j*4,l=.25*d[i]+.65*d[i+1]+.1*d[i+2],k=amount*mask[j]/255
@@ -428,6 +428,36 @@ function retouchPortrait(pic,layers,cache={}){
     let shift=0
     switch(id){
      // Modify the middle frequency band while retaining the fine residual.
+     case 'finish':{
+      const crisp=layer.style==='crisp'
+      const highlight=clamp((l-95)/115)*roll
+      const mid=clamp(-delta,-18,18)
+      const sheen=highlight*(crisp?17:6)
+      const texture=grain*clamp(1-Math.abs(grain)/32)*(layer.pores??100)/100
+      const balance=(t[a]-f[a]-delta)*.65*edge
+      shift=balance+sheen+edge*(crisp?mid*.30:-mid*.58)+texture*(crisp?1.1:.3)+roll*(crisp?(l-110)*.08:(c===2?4:c===0?-3:1))
+      break
+     }
+     case 'heal':
+     case 'hair':{
+      // Borrow local high frequencies without cloning the neighboring skin tone.
+      const step=Math.max(2,Math.round(size*.009)),x=j%w,y=Math.floor(j/w)
+      let best=Infinity,donor=i
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[2,1],[-2,-1],[1,-2],[-1,2]]){
+       const X=x+dx*step,Y=y+dy*step
+       if(X<0||X>=w||Y<0||Y>=h)continue
+       const n=Y*w+X,u=n*4
+       const score=Math.abs(t[u+1]-t[i+1])+mask[n]*.35+Math.abs(d[u+1]-f[u+1])*.35
+       if(score<best){best=score;donor=u}
+      }
+      const sample=d[donor+c]-f[donor+c]
+      shift=id==='hair'?f[a]+sample-v:t[a]+sample-v
+      break
+     }
+     case 'brows':shift=clamp((v-f[a])*1.35,-26,26)-8*roll;break
+     case 'lips':shift=(v-l)*.33+clamp(grain*.75,-14,14)+roll*(c===0?9:2);break
+     case 'white':shift=clamp((l-55)/85)*(roll*19+(l-v)*.7);break
+     case 'glow':shift=roll*clamp(l/175)*26;break
      case 'skin':{
       const preserve=(layer.pores??100)/100
       const residual=v-f[a]
@@ -453,4 +483,16 @@ function retouchPortrait(pic,layers,cache={}){
   }
  }
  return pic
+}
+
+function portraitMap(layer,base,w,h){
+ if(!layer.auto)return brushMap(layer,w,h)
+ const mask=new Uint8Array(w*h)
+ for(let i=0;i<base.length;i+=4){
+  const r=base[i],g=base[i+1],b=base[i+2],y=.299*r+.587*g+.114*b
+  const cr=.713*(r-y),cb=.564*(b-y)
+  const warm=clamp((cr-2)/10)*clamp((74-cr)/19)*clamp((10-cb)/14)*clamp((cb+61)/15)
+  mask[i/4]=255*warm*clamp((g-b+12)/16)*clamp((y-18)/36)*clamp((254-y)/24)
+ }
+ return brushMap(layer,w,h,mask)
 }

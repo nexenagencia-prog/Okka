@@ -42,3 +42,9 @@
 #rt .inspect button{flex:1}
 #rt .settings{scrollbar-width:thin}
 @media(max-width:760px){#rt .inspect{margin-bottom:8px}#rt .settings{padding-bottom:24px}}
+#rt .beauty{display:flex;gap:6px;margin-bottom:12px}
+#rt .beauty button{flex:1;background:linear-gradient(125deg,#2c283a,#25242b);border-color:#554f67}
+#rt .beauty button[aria-pressed=true]{background:#494067;border-color:#b9a6ff}
+#rt .inspect button{padding-inline:6px;font-size:12px}
+#rt .type{max-height:176px;overflow:auto;scrollbar-width:thin}
+@media(max-width:760px){#rt .beauty{margin-bottom:6px}#rt .body{grid-template-rows:1fr min(42dvh,350px)}}

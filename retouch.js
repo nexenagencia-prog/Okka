@@ -2,14 +2,14 @@ function openRetouch(){
  if(!pic)return notify('Aguarde a foto carregar.')
  const photo=current,dialog=document.createElement('dialog')
  dialog.id='rt';dialog.setAttribute('aria-label','Retouch Pro')
- dialog.innerHTML='<header><strong>Retouch Pro</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="skin">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
+ dialog.innerHTML='<header><strong>Retouch Pro</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><div class="beauty"><button data-id="crisp">Crisp &amp; Shine</button><button data-id="natural">Pele natural</button></div><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="tone">Ver tons</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="skin">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
  document.body.append(dialog)
  const q=sel=>dialog.querySelector(sel),btn=id=>q('[data-id="'+id+'"]'),area=q('.work'),view=q('canvas'),ring=q('.ring'),g=view.getContext('2d')
  const base=grade(new ImageData(pic.data.slice(),pic.width,pic.height),{...photo.s,retouch:null},styles[photo.s.preset],ev)
  const w=view.width=base.width,h=view.height=base.height
- const tools={skin:['Pele',50,'Pinte a pele. Em 100% a textura fina é mantida. Acima disso, o pincel realça o detalhe existente.'],micro:['Micro D&B',48,'Equilibre pequenas sombras e pontos claros sem uniformizar a luz do rosto inteiro.'],red:['Vermelhidão',65,'Aproxime o tom das áreas avermelhadas ao da pele ao redor.'],even:['Tom uniforme',60,'Reduza variações locais de cor na pele.'],under:['Olheiras',42,'Pinte apenas sobre a sombra abaixo dos olhos.'],shine:['Oleosidade',48,'Atenue pontos de brilho na testa, no nariz e nas bochechas.'],eyes:['Olhos',42,'Realce detalhes da íris e dos cílios.'],teeth:['Dentes',36,'Pinte o esmalte para reduzir o amarelado e clarear.'],dodge:['Clarear',30,'Dodge · ilumine pontos do rosto.'],burn:['Escurecer',30,'Burn · aprofunde as sombras para definir o volume.']}
+ const tools={finish:['Acabamento',65,'Seleção por tom de pele. Confira em Máscara e apague o efeito do fundo com a borracha.'],heal:['Manchas',88,'Use um pincel pequeno para substituir a textura da mancha por uma amostra próxima.'],skin:['Pele',50,'Pinte a pele. Em 100% a textura fina é mantida. Acima disso, o pincel realça o detalhe existente.'],micro:['Micro D&B',48,'Equilibre pequenas sombras e pontos claros sem uniformizar a luz do rosto inteiro.'],red:['Vermelhidão',65,'Aproxime o tom das áreas avermelhadas ao da pele ao redor.'],even:['Tom uniforme',60,'Reduza variações locais de cor na pele.'],under:['Olheiras',42,'Pinte apenas sobre a sombra abaixo dos olhos.'],shine:['Oleosidade',48,'Atenue pontos de brilho na testa, no nariz e nas bochechas.'],eyes:['Olhos',42,'Realce detalhes da íris e dos cílios.'],white:['Branco dos olhos',28,'Pinte a parte branca dos olhos, evitando a íris.'],brows:['Sobrancelhas',45,'Realce fios e contornos sem escurecer a pele ao redor.'],lips:['Lábios',42,'Realce a cor e os detalhes dos lábios.'],hair:['Fios soltos',85,'Passe um pincel fino sobre os fios isolados, longe dos contornos.'],glow:['Iluminador',40,'Pinte os pontos de luz nas maçãs do rosto e no nariz.'],teeth:['Dentes',36,'Pinte o esmalte para reduzir o amarelado e clarear.'],dodge:['Clarear',30,'Dodge · ilumine pontos do rosto.'],burn:['Escurecer',30,'Burn · aprofunde as sombras para definir o volume.']}
  const cache={}
- let detail=false
+ let detail=false,tone=false
  const history=[],again=[],controls={}
  let data=structuredClone(photo.s.retouch||{}),key='skin',action='paint',radius=4,mask=false,compare=false,zoom=1,x=0,y=0,drag=null,frame=0
  const layer=()=>data[key]??={amount:tools[key][1],soft:70,strokes:[]}
@@ -17,8 +17,9 @@ function openRetouch(){
  function travel(a,b){if(!a.length)return;b.push(JSON.stringify(data));data=JSON.parse(a.pop());sync()}
  function render(){
   frame=0
-  if(compare&&!detail){g.putImageData(base,0,0);return}
+  if(compare&&!detail&&!tone){g.putImageData(base,0,0);return}
   const result=retouchPortrait(new ImageData(base.data.slice(),w,h),compare?{}:data,cache)
+  if(tone)result.data.set(blurRGB(result.data,w,h,Math.max(2,Math.round(Math.min(w,h)*.012))))
   if(detail){
    const d=result.data,low=blurRGB(d,w,h,Math.max(1,Math.round(Math.min(w,h)*.002)))
    for(let i=0;i<d.length;i+=4){
@@ -27,7 +28,7 @@ function openRetouch(){
    }
   }
   if(mask&&!compare){
-   const m=brushMap(layer(),w,h),d=result.data
+   const m=portraitMap(layer(),cache.detail||base.data,w,h),d=result.data
    for(let i=0;i<m.length;i++)if(m[i]){const a=m[i]/400;d[i*4]+=a*(190-d[i*4]);d[i*4+1]*=1-a;d[i*4+2]+=a*(255-d[i*4+2])}
   }
   g.putImageData(result,0,0)
@@ -43,8 +44,10 @@ function openRetouch(){
  function sync(){
   const l=layer()
   btn('detail').setAttribute('aria-pressed',detail)
-  controls.pores.parentElement.hidden=key!=='skin'
-  controls.pores.parentElement.style.display=key==='skin'?'grid':'none' 
+  btn('tone').setAttribute('aria-pressed',tone)
+  for(const id of ['crisp','natural'])btn(id).setAttribute('aria-pressed',data.finish?.style===id&&data.finish.auto)
+  controls.pores.parentElement.hidden=!['skin','finish'].includes(key)
+  controls.pores.parentElement.style.display=['skin','finish'].includes(key)?'grid':'none' 
   for(const id of Object.keys(tools)){
    btn(id).setAttribute('aria-pressed',key===id);btn(id).dataset.used=!!data[id]?.strokes.length
   }
@@ -56,11 +59,11 @@ function openRetouch(){
    input.value=id==='radius'?radius:(l[id]??100);input.previousSibling.value=input.value+'%'
   }
   q('.hint').textContent=tools[key][2]
-  q('.work small').textContent=compare?'Antes do retoque':action==='pan'?'Arraste a imagem ampliada':tools[key][0]+' · '+(action==='erase'?'Apague o efeito':'Pinte sobre a foto')
+  q('.work small').textContent=compare?'Antes do retoque':action==='pan'?'Arraste a imagem ampliada':key==='finish'&&l.auto?'Ajuste a intensidade ou refine a máscara':tools[key][0]+' · '+(action==='erase'?'Apague o efeito':'Pinte sobre a foto')
   view.style.cursor=action==='pan'?'grab':'crosshair';ring.hidden=true;paintSoon()
  }
  for(const [id,[name]] of Object.entries(tools)){
-  const b=button(q('.type'),name,()=>{key=id;action='paint';compare=false;sync()});b.dataset.id=id
+  const b=button(q('.type'),name,()=>{key=id;if(id==='heal'||id==='hair')radius=id==='hair'?.5:1.1;action='paint';compare=false;sync()});b.dataset.id=id
  }
  for(const [id,label,min,max,step] of [['radius','Raio do pincel',.3,18,.1],['amount','Intensidade',0,100,1],['pores','Microtextura · poros',50,145,1],['soft','Suavidade da borda',1,100,1]]){
   const row=document.createElement('label');row.innerHTML=label+'<output></output><input type="range">'
@@ -70,9 +73,16 @@ function openRetouch(){
   q('.ranges').append(row)
  }
  for(const id of ['paint','erase','pan'])btn(id).onclick=()=>{action=id;compare=false;if(id==='pan'&&zoom===1){zoom=2;fit()}sync()}
- btn('detail').onclick=()=>{detail=!detail;mask=false;sync()}
+ for(const id of ['crisp','natural'])btn(id).onclick=()=>{
+  save();key='finish';action='paint';compare=mask=tone=detail=false
+  const l=layer();l.auto=true;l.style=id;l.amount=id==='crisp'?68:62;l.pores=100
+  if(!l.strokes.length)l.strokes.push({points:[],radius:0})
+  sync()
+ }
+ btn('tone').onclick=()=>{tone=!tone;detail=mask=false;sync()}
+ btn('detail').onclick=()=>{tone=false;detail=!detail;mask=false;sync()}
  btn('pixel').onclick=()=>{zoom=1/(devicePixelRatio*Math.min(area.clientWidth/w,area.clientHeight/h));fit()}
- btn('mask').onclick=()=>{mask=!mask;compare=false;sync()}
+ btn('mask').onclick=()=>{tone=detail=false;mask=!mask;compare=false;sync()}
  btn('compare').onclick=()=>{compare=!compare;sync()}
  btn('undo').onclick=()=>travel(history,again)
  btn('redo').onclick=()=>travel(again,history)
