@@ -12,8 +12,9 @@ function archive(){
  bytes+=30+str.length+blob.size
  },finish(){let count=entries.length/4;return new Blob([...parts,...entries,pack([0x06054b50,4],[0,4],[count,2],[count,2],[entries.reduce((s,e)=>s+e.length,0),4],[bytes,4],[0,2])],{type:'application/zip'})}}
 }
-async function render(p,worker,{kind='extreme',square=false,logo=null,png=false}={}){
+async function render(p,worker,{kind='extreme',square=false,logo=null,png=false,stageDone=()=>{}}={}){
  const img=await decode(p.file),max=p.s.crop?Infinity:outputSizes[kind][1]
+ stageDone(1)
  const short=Math.min(img.width,img.height),long=Math.max(img.width,img.height)
  let c=framed(img,p,square?max*long/short:max)
  if(p.s.crop&&kind!=='enlarge'){
@@ -21,7 +22,9 @@ async function render(p,worker,{kind='extreme',square=false,logo=null,png=false}
  c=surface(c,0,square?limit*Math.max(c.width,c.height)/Math.min(c.width,c.height):limit)
  }
  try{let pic=pixels(c),ev=meter(pic.data),ref=styles[p.s.preset]
+ stageDone(2)
  let result=await new Promise((resolve,reject)=>{worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage({pic,s:p.s,ref,ev},[pic.data.buffer])})
+ stageDone(3)
  let g=c.getContext('2d');g.putImageData(result,0,0);g.globalCompositeOperation='destination-over';g.fillStyle='white';g.fillRect(0,0,c.width,c.height)
  let out=c
  if(square){
@@ -66,6 +69,45 @@ async function newDirectory(parent,name){
   }
  }
  throw Error('Pasta existente')
+}
+function exportChoices(form){
+ const descriptions={
+  scope:{one:'Somente a fotografia aberta',all:'Todas as fotos da pasta'},
+  shape:{keep:'Manter o enquadramento',square:'Recorte central em 1:1'},
+  target:{one:'Arquivo .jpg',png:'Compressão sem perdas',zip:'Coleção em JPEG',dir:'Escolher local no dispositivo',share:'Enviar por aplicativo'}
+ }
+ for(const field of form.querySelectorAll('select')){
+  const title=field.labels[0].firstChild.textContent.trim()
+  const trigger=button(field.parentElement,'',()=>{
+   const menu=document.createElement('dialog')
+   menu.className='exportChoices';menu.setAttribute('aria-label',title)
+   const heading=document.createElement('h3');heading.textContent=title;menu.append(heading)
+   for(const option of field.options){
+    if(option.disabled)continue
+    const row=button(menu,'',()=>{
+     field.value=option.value
+     field.dispatchEvent(new Event('change',{bubbles:true}))
+     menu.close()
+    })
+    row.setAttribute('aria-pressed',option.selected)
+    const [name,detail]=option.text.split(' · ')
+    row.textContent=name
+    const description=detail||descriptions[field.id]?.[option.value]
+    if(description){const sub=document.createElement('small');sub.textContent=description;row.append(sub)}
+   }
+   menu.onclick=e=>{if(e.target===menu)menu.close()}
+   menu.onclose=()=>menu.remove()
+   document.body.append(menu);menu.showModal()
+   menu.querySelector('[aria-pressed=true]')?.focus({focusVisible:false})
+  })
+  trigger.type='button';trigger.className='chooseValue';trigger.setAttribute('aria-haspopup','dialog')
+  field.hidden=true;field.after(trigger)
+  const sync=()=>{
+   trigger.textContent=field.selectedOptions[0]?.text||'Escolher'
+   trigger.setAttribute('aria-label',title+' · '+trigger.textContent)
+  }
+  form.addEventListener('change',sync);sync()
+ }
 }
 function exportMenu(initial){
  const native=typeof window.showDirectoryPicker==='function'
@@ -118,15 +160,57 @@ function exportMenu(initial){
   $('destHint').textContent=({png:'Uma cópia sem compressão com perdas.',dir:'Escolha onde criar a pasta. Se o nome já existir, será adicionada uma numeração.',zip:'Extraia o ZIP no dispositivo para abrir a pasta com as fotos.',one:'O arquivo vai para os downloads do navegador.',share:'Escolha o aplicativo depois de preparar a foto.'})[dest.value]
   submit.textContent=dest.value==='dir'?'Escolher local e exportar':dest.value==='zip'?'Preparar ZIP':'Exportar'
  }
- form.onchange=update;update();modal.scrollTop=0
+ form.onchange=update;update();exportChoices(form);modal.scrollTop=0
+}
+function transferCard(title,list,cancel){
+ show(title,'<div class="transfer"><div class="transferMeta"><span id="status"></span><output>0%</output></div><div id="exportProgress" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div class="ticks"></div></div>')
+ const meterBar=$('exportProgress'),label=$('status'),percent=article.querySelector('output')
+ const importing=title==='Importando'
+ modal.style.setProperty('--previous-card',importing?'"Galeria"':'"Exportar"')
+ modal.scrollTop=0
+ const active=()=>modal.open&&meterBar.isConnected
+ const stop=()=>{if(!modal.open||!meterBar.isConnected)cancel()}
+ modal.addEventListener('close',stop)
+ const abort=button(article,'Cancelar',()=>{cancel();modal.close()})
+ abort.className='stopExport'
+ const total=list.length+Number(importing)
+ let actual=0,shown=0,frame=0,lastTime=0
+ function draw(now){
+  frame=0
+  if(!active())return
+  const step=lastTime?Math.max(1,(now-lastTime)*.68):10
+  lastTime=now
+  shown=Math.min(actual,shown+step)
+  const value=Math.floor(shown)
+  meterBar.setAttribute('aria-valuenow',value)
+  percent.textContent=value+'%'
+  meterBar.firstChild.style.width=value+'%'
+  if(shown<actual)frame=requestAnimationFrame(draw)
+  else lastTime=0
+ }
+ function advance(n){
+  actual=Math.floor(100*n/total)
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)shown=actual
+  if(!frame)frame=requestAnimationFrame(draw)
+ }
+ const dispose=()=>modal.removeEventListener('close',stop)
+ function complete(){
+  advance(total)
+  abort.remove()
+  dispose()
+ }
+ return {advance,label,active,dispose,complete,
+  file(i){label.textContent=(i+1)+' de '+list.length+' · '+list[i].name},
+  async finish(){
+   await new Promise(resolve=>setTimeout(resolve,230))
+   if(active())modal.close()
+  }
+ }
 }
 async function batch(list,mode,dir,opts){
  let worker=new Worker('engine.js'),cancel=false,zip=archive(),part=1,failed=0,done=0
- show('Exportando','<progress id="exportProgress" value="0"></progress><p id="status"></p>')
- $('exportProgress').max=list.length
- let stop=()=>cancel=true
- modal.addEventListener('close',stop)
- let abort=button(article,'Cancelar',()=>modal.close())
+ const ui=transferCard('Exportando',list,()=>cancel=true)
+ const {advance,label}=ui
  async function savePart(last){
  let b=zip.finish(),name=opts.folder+(last&&part===1?'':'-'+part++)+'.zip';zip=archive()
  await new Promise(resolve=>{
@@ -136,9 +220,13 @@ async function batch(list,mode,dir,opts){
  try{
  for(let i=0;i<list.length&&!cancel;i++){
  let p=list[i],name=String(i+1).padStart(5,'0')+'-NEO1-'+p.name.replace(/\.[^.]*$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,96)+(opts.png?'.png':'.jpg')
- $('status').textContent=(i+1)+' de '+list.length+' · '+p.name
+ label.textContent=(i+1)+' de '+list.length+' · '+p.name
  let b
- try{b=await render(p,worker,opts.individualSize?{...opts,kind:p.s.upscale?'enlarge':'extreme'}:opts)}catch{failed++;continue}
+ try{
+  const kind=opts.individualSize?(p.s.upscale?'enlarge':'extreme'):opts.kind
+  b=await render(p,worker,{...opts,kind,stageDone:step=>advance(i+step/5)})
+  advance(i+.8)
+ }catch{failed++;advance(i+1);continue}
  if(cancel)return
  if(mode==='one')download(b,name)
  if(mode==='share'){
@@ -146,15 +234,15 @@ async function batch(list,mode,dir,opts){
  show('Foto pronta');button(article,'Abrir compartilhamento',async()=>{try{await navigator.share({files:[f]});modal.close()}catch(e){if(e.name!=='AbortError')download(b,name)}});return}
  if(dir){let handle=await dir.getFileHandle(name,{create:true}),writer=await handle.createWritable();await writer.write(b);await writer.close()}
  if(mode==='zip'){await zip.add(opts.folder+'/'+name,b);if(zip.size>96*1024*1024&&i<list.length-1)await savePart(false)}
- done++;if(!cancel)$('exportProgress').value=i+1
+ done++;if(!cancel)advance(i+1)
  }
  if(cancel)return
  if(zip.size)await savePart(true)
  if(cancel)return
  if(failed)show('Resumo','<p>'+done+' exportada(s). '+failed+' falha(s). Verifique o formato e a memória disponível.</p>')
- else{modal.close();notify(done+' foto(s) exportada(s)'+(dir?' em '+dir.name:''))}
+ else{ui.complete();await ui.finish();notify(done+' foto(s) exportada(s)'+(dir?' em '+dir.name:''))}
  }catch{if(!cancel)show('Exportação interrompida','<p>'+done+' arquivo(s) processado(s). Verifique o espaço e a permissão da pasta.</p>')}
- finally{worker.terminate();modal.removeEventListener('close',stop)}
+ finally{worker.terminate();ui.dispose()}
 }
 
 // Keep the logo in memory for the current session. Only composite onto the output.

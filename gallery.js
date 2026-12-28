@@ -327,17 +327,35 @@ window.saveGalleryCopy=one=>{
  copyForm(one)
 }
 function actions(all){
- show(all?'Lote · '+photos.length+' fotos':'Foto atual','<p></p>')
- article.firstChild.textContent=all?'Use a foto aberta como referência ou salve cada foto com seus ajustes atuais.':current.name
- if(all)button(article,'Aplicar efeito em todas',()=>$('apply').click(),true)
- button(article,all?'Salvar todas na Galeria':'Salvar cópia na Galeria',()=>saveGalleryCopy(!all))
- button(article,all?'Baixar todas em ZIP':'Baixar foto',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
+ show(all?'Lote · '+photos.length+' fotos':'Foto atual','<div class="photoSummary"><canvas></canvas><p></p><div></div></div>')
+ const box=article.firstChild,thumb=box.firstChild,tiles=box.lastChild
+ const scale=Math.min(1,700/Math.max(canvas.width,canvas.height))
+ thumb.width=Math.max(1,canvas.width*scale);thumb.height=Math.max(1,canvas.height*scale)
+ thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height)
+ box.querySelector('p').textContent=current.name
+ const paths={
+  save:'M3 5h7l2 2h9v12H3z M12 10v6m-3-3h6',
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  adjust:'M3 7h4m4 0h10M3 17h11m4 0h3M7 5h4v4H7zM14 15h4v4h-4z',
+  sync:'M4 11a8 8 0 0 1 14-4l2 2m0-5v5h-5M20 13a8 8 0 0 1-14 4l-2-2m0 5v-5h5',
+  send:'M12 16V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2'
+ }
+ function tile(icon,title,sub,fn){
+  const b=button(tiles,'',fn);b.setAttribute('aria-label',title)
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[icon]+'"/></svg><span></span><strong></strong>'
+  b.querySelector('span').textContent=title;b.lastChild.textContent=sub
+ }
+ tile('save',all?'Salvar todas na Galeria':'Salvar cópia na Galeria','Neste navegador',()=>saveGalleryCopy(!all))
+ tile('download',all?'Baixar todas em ZIP':'Baixar foto',all?'JPEG · ZIP':'JPEG · Original',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
   folder:folderSafe(project?.name||'NEO1')||'NEO1',individualSize:true
- }),!all)
- button(article,'Formato, qualidade e destino',()=>exportMenu(all?'all':'one'))
- const hint=document.createElement('small')
- hint.textContent='A Galeria guarda cópias editáveis neste navegador. O download gera arquivos JPEG no dispositivo.'
- article.append(hint)
+ }))
+ if(all)tile('sync','Aplicar efeito em todas','Foto mestre',()=>$('apply').click())
+ else tile('send','Enviar foto',navigator.share?'Compartilhar':'Baixar JPEG',()=>batch([current],navigator.share?'share':'one',null,{individualSize:true}))
+ const options=()=>exportMenu(all?'all':'one')
+ tile('adjust','Formato, qualidade e destino','Personalizar',options)
+ const arrow=button(box,'',options)
+ arrow.className='openSettings';arrow.setAttribute('aria-label','Abrir opções de exportação')
+ arrow.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 19 19 5M5 5h14v14"/></svg>'
 }
 for(const [label,all] of [['Salvar',false],['Lote',true]]){
  const b=button($('photoBottom'),label,()=>actions(all))

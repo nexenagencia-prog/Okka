@@ -78,12 +78,18 @@ function read(store,key){
   q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)
  })
 }
-function write(meta,files=[]){
+function write(meta,files=[],progress){
  return new Promise((resolve,reject)=>{
   const tx=db.transaction(['projects','files'],'readwrite')
   tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error)
   tx.objectStore('projects').put(meta,meta.id)
-  for(const p of files)tx.objectStore('files').put(p.file,p.key)
+  progress?.start(tx)
+  try{
+   files.forEach((p,i)=>{
+    const request=tx.objectStore('files').put(p.file,p.key)
+    if(progress)request.onsuccess=()=>progress.saved(i)
+   })
+  }catch(error){tx.abort();reject(error)}
  })
 }
 function snapshot(p,list,n){
@@ -134,13 +140,20 @@ function projectImport(batch){
  $('summary').textContent=batch.length===1?'1 foto selecionada':batch.length+' fotos selecionadas'
  for(const p of batch)p.key=crypto.randomUUID()
  async function saveBatch(append){
+  if(!field.isConnected)return
   if(!append&&!field.value.trim()){field.focus();return}
   const destId=dest.value
   let p={id:crypto.randomUUID(),name:field.value.trim()}
-  let list=batch,n=0
-  article.querySelectorAll('button').forEach(b=>b.disabled=true)
-  $('problem').textContent='Salvando fotos…'
+  let list=batch,n=0,transaction=null,stopped=false
+  function stop(){
+   stopped=true
+   try{transaction?.abort()}catch{}
+  }
+  const ui=transferCard('Importando',batch,stop)
+  ui.file(0)
   try{
+   await new Promise(resolve=>setTimeout(resolve,100))
+   if(stopped||!ui.active())return
    if(project&&await flush()===false)throw Error()
    if(append){
     p=await read('projects',destId)
@@ -148,15 +161,22 @@ function projectImport(batch){
     const earlier=await loadFolderFiles(p)
     n=earlier.length;list=earlier.concat(batch)
    }
-   if(!field.isConnected||!modal.open)return
-   await write(snapshot({id:p.id,name:p.name},list,n),batch)
-   activate(p,list,n);modal.close()
+   if(stopped||!ui.active())return
+   await write(snapshot({id:p.id,name:p.name},list,n),batch,{
+    start(tx){transaction=tx},
+    saved(i){ui.file(i);ui.advance(i+1)}
+   })
+   transaction=null
+   if(stopped||!ui.active())return
+   ui.complete()
+   activate(p,list,n)
+   await ui.finish()
   }catch{
-   if(field.isConnected){
-    $('problem').textContent='Não foi possível salvar. Confira o espaço disponível ou importe menos fotos.'
-    article.querySelectorAll('button').forEach(b=>b.disabled=false)
+   if(!stopped&&ui.active()){
+    show('Importação interrompida','<p>Confira o espaço disponível e tente novamente.</p>')
+    button(article,'Tentar novamente',()=>projectImport(batch),true)
    }
-  }
+  }finally{ui.dispose()}
  }
  const create=button(article,'Criar pasta e importar',()=>saveBatch(!!dest.value),true)
  dest.onchange=()=>{
@@ -169,6 +189,7 @@ function projectImport(batch){
  if(project)dest.add(new Option(project.name+' · atual',project.id))
  read('projects').then(list=>{for(const f of list)if(f.id!==project?.id)dest.add(new Option(f.name,f.id))}).catch(()=>{})
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)create.click()}
+ exportChoices(article)
  field.select()
 }
 async function initProjects(){
