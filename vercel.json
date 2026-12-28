@@ -2,12 +2,12 @@
   "redirects": [
     {
       "source": "/neo1",
-      "destination": "https://neo1-landing.vercel.app/",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/neo1/:path*",
-      "destination": "https://neo1-landing.vercel.app/",
+      "destination": "/",
       "permanent": false
     }
   ]

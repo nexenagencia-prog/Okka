@@ -25,4 +25,14 @@
 <aside><div id="tiles"></div><button id="collection"><span class="row">Coleção <b data-i="arrow"></b></span><div id="stack"><img src="3.webp" alt=""><img src="1.webp" alt=""><img src="4.webp" alt=""><div><strong id="count">5</strong>Fotos</div></div></button></aside>
 </main><input hidden id="files" multiple type="file" accept="image/*"><input hidden multiple id="ref" type="file" accept="image/*">
 <dialog id="modal"><div class="row"><h2></h2><button id="close" data-i="close" title="Fechar"></button></div><article></article></dialog><div id="toast" role="status"></div>
-<script src="engine.js"></script><script src="export.js"></script><script src="app.js"></script><script src="lightroom.js"></script><script src="cinema.js"></script><script src="film.js"></script><script src="focus.js"></script><script src="profile.js"></script><script src="projects.js"></script><style>#neoBrand svg{display:block;width:76px!important;height:22px!important}#neoBrand{position:relative;z-index:2}#mark{display:none!important}#bar{overflow-x:auto}#mobileAvatar svg{max-width:100%}</style><link rel="stylesheet" href="studio.css"><script src="studio.js"></script><link rel="stylesheet" href="retouch.css"><script src="retouch.js"></script><link rel="stylesheet" href="refine.css"><script src="refine.js"></script><link rel="stylesheet" href="gallery.css"><script src="gallery.js"></script></body></html>
+<script src="engine.js"></script><script src="export.js"></script><script src="app.js"></script><script src="lightroom.js"></script><script src="cinema.js"></script><script src="film.js"></script><script src="focus.js"></script><script src="profile.js"></script><script src="projects.js"></script><style>#neoBrand svg{display:block;width:76px!important;height:22px!important}#neoBrand{position:relative;z-index:2}#mark{display:none!important}#bar{overflow-x:auto}#mobileAvatar svg{max-width:100%}</style><link rel="stylesheet" href="studio.css"><script src="studio.js"></script><link rel="stylesheet" href="retouch.css"><script src="retouch.js"></script><link rel="stylesheet" href="refine.css"><script src="refine.js"></script><link rel="stylesheet" href="gallery.css"><script src="gallery.js"></script><script>
+ // Ao entrar pela apresentação, o primeiro Voltar leva à galeria.
+ if (document.referrer.startsWith('https://neo1-landing.vercel.app/') && !history.state?.neoView) {
+   history.replaceState({neoView:'gallery'}, '')
+   history.pushState({neoView:'editor'}, '')
+ }
+ window.addEventListener('popstate', event => {
+   if (event.state?.neoView === 'gallery') document.getElementById('projects').click()
+   if (event.state?.neoView === 'editor') document.getElementById('gallery')?.close()
+ })
+</script></body></html>
