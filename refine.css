@@ -613,3 +613,12 @@ main #panel .resetRow :is(#reset,#resetAll):hover{color:var(--ink);background:#8
 #resetAllDialog div{display:flex;gap:9px}
 #resetAllDialog button{flex:1;height:41px;border-radius:11px;background:#333337;color:white}
 #resetAllDialog button:last-child{color:#ffaaa5}
+
+#dock #options .maskTypeRow{display:flex;align-items:center;gap:6px;min-width:0}
+main #dock #options .maskTypeRow select{flex:1 1 auto;min-width:0;max-width:none;width:100%}
+main #dock #options .maskTypeRow button{flex:none;width:auto;white-space:nowrap;padding:9px 10px}
+main #dock #options select.maskPicker{max-width:100%;min-width:0}
+main.focused #dock #options .maskTypeRow{flex:0 1 230px}
+@media(max-width:600px){
+ main.focused #dock #options .maskTypeRow{flex-basis:100%}
+}

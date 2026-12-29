@@ -4,6 +4,61 @@ let maskKey='gradient',effect='power',brushSize=8,eraser=false
 let baseCanvas,originalPixels,mode='tone',gesture=null,guideLine=null,railVersion=0
 const main=document.querySelector('main'),guides=$('guides')
 const focusing=()=>main.classList.contains('focused')
+// Keep selection outside the saved adjustments. Older photos store a single mask.
+const maskSelections=new WeakMap()
+function maskList(s,key){
+ const value=s[key]
+ return Array.isArray(value)?value:value?[value]:[]
+}
+function maskIndex(s,key){
+ const count=maskList(s,key).length
+ const index=maskSelections.get(s)?.[key]
+ return index===-1&&key!=='brush'?-1:index>=0&&index<count?index:count-1
+}
+function activeMask(s){
+ return maskList(s,maskKey)[maskIndex(s,maskKey)]
+}
+function selectMask(s,key,index){
+ maskSelections.set(s,{...maskSelections.get(s),[key]:index})
+}
+function storeMasks(s,key,list){
+ if(!list.length)delete s[key]
+ else s[key]=list.length===1?list[0]:list
+}
+function maskControls(el,s,select){
+ const kind={radial:'Radial',gradient:'Degradê'}
+ const row=document.createElement('div')
+ row.className='maskTypeRow'
+ row.append(select);el.append(row)
+ function choose(key,index){
+  maskKey=key
+  selectMask(s,key,index)
+  const layer=activeMask(s)
+  if(layer)effect=['power','light','blur','color','sat','temp','tint','shadow','high','contrast'].find(k=>layer[k])||effect
+  gesture=guideLine=pendingOwner=null
+  options();drawGuides()
+ }
+ if(maskKey!=='brush'&&activeMask(s)){
+  const add=button(row,'＋ Novo',()=>choose(maskKey,-1))
+  add.setAttribute('aria-label',maskKey==='radial'?'Novo radial':'Novo degradê')
+ }
+ const picker=document.createElement('select')
+ picker.setAttribute('aria-label','Máscara em edição')
+ picker.className='maskPicker'
+ for(const [key,label] of Object.entries(kind)){
+  maskList(s,key).forEach((layer,i)=>picker.add(new Option(label+' '+(i+1),key+':'+i)))
+ }
+ if(!picker.length)return
+ const index=maskIndex(s,maskKey)
+ if(maskKey==='brush'||index<0)picker.add(new Option(maskKey==='brush'?'Pincel':'Novo · '+kind[maskKey],'pending'))
+ picker.value=maskKey==='brush'||index<0?'pending':maskKey+':'+index
+ picker.onchange=()=>{
+  if(picker.value==='pending')return
+  const [key,i]=picker.value.split(':')
+  choose(key,Number(i))
+ }
+ el.append(picker)
+}
 function setBase(c){
  baseCanvas?.remove()
  c.id='sourceFrame';c.setAttribute('aria-hidden','true')
@@ -126,7 +181,7 @@ function options(){
   const select=document.createElement('select')
   select.setAttribute('aria-label','Tipo de máscara')
   for(const [key,title] of Object.entries({radial:'Radial',gradient:'Degradê linear',brush:'Pincel'}))select.add(new Option(title,key))
-  select.value=maskKey;el.append(select)
+  select.value=maskKey;maskControls(el,s,select)
   select.onchange=()=>{
    maskKey=select.value
    if(maskKey==='brush')eraser=false
@@ -148,7 +203,7 @@ function options(){
    }
    options()
   }
-  const existing=s[maskKey]
+  const existing=activeMask(s)
   const defaults={blur:50,power:.5,light:25,color:35,sat:30,temp:25,tint:20,shadow:25,high:20,contrast:20}
   if(existing||pendingOwner!==s||pendingKind!==maskKey||!pendingEdited){
    pendingOwner=existing?null:s;pendingKind=maskKey;pendingEdited=false
@@ -180,7 +235,7 @@ function options(){
   }
   slider('Suavidade da borda',0,100,1,m.soft??{radial:45,brush:36,gradient:100}[maskKey],'%',v=>{
    m.soft=v
-   if(existing){drawGuides();change()}
+   if(existing){drawGuides();change()}else pendingEdited=true
   })
   if(maskKey==='brush'){
    slider('Tamanho',1,30,1,brushSize,'%',v=>brushSize=v)
@@ -191,7 +246,13 @@ function options(){
    if(maskKey==='radial')note(m.inverse?'Efeito fora do círculo':'Efeito dentro do círculo')
    const invert=button(el,'Inverter',()=>{m.inverse=!m.inverse;change();drawGuides();options()},!!m.inverse)
    invert.setAttribute('aria-pressed',!!m.inverse)
-   button(el,'Remover',()=>{delete s[maskKey];eraser=false;change();options()})
+   button(el,'Remover',()=>{
+    const index=maskIndex(s,maskKey),layers=maskList(s,maskKey).slice()
+    layers.splice(index,1)
+    storeMasks(s,maskKey,layers)
+    selectMask(s,maskKey,Math.min(index,layers.length-1))
+    eraser=false;pendingOwner=null;change();options();drawGuides()
+   })
   }
   button(el,'Concluir',()=>focusMode(false),true).id='finishMask'
   if(!existing)note(({gradient:'Arraste do efeito máximo até onde ele deve terminar.',radial:'Arraste do centro até a borda. O efeito começa fora do círculo.',brush:'Pinte a região que deseja ajustar.'})[maskKey])
@@ -227,7 +288,7 @@ function drawGuides(){
  if(mode==='angle'){
   for(let j=1;j<6;j++)result+=line(w*j/6,0,w*j/6,h,.55)+line(0,h*j/6,w,h*j/6,.55)
  }
- const g=guideLine||(mode==='grad'&&current.s[maskKey])
+ const g=guideLine||(mode==='grad'&&activeMask(current.s))
  if(mode==='grad'&&maskKey==='brush'){
   guides.replaceChildren()
   if(gesture){
@@ -269,7 +330,7 @@ function point(e){
 guides.onpointerdown=e=>{
  if(!pic||!e.isPrimary||e.button!==0)return
  e.preventDefault();guides.setPointerCapture(e.pointerId)
- const [x,y]=point(e),[w,h]=dimensions(),g=mode==='grad'?current.s[maskKey]:null
+ const [x,y]=point(e),[w,h]=dimensions(),g=mode==='grad'?activeMask(current.s):null
  if(mode==='heal'){spotHover=null;gesture={id:e.pointerId,x,y};drawGuides();return}
  if(mode==='grad'&&maskKey==='brush'){
   const stroke={points:[[x,y]],radius:brushSize/100,erase:eraser}
@@ -285,7 +346,13 @@ guides.onpointerdown=e=>{
   else if(g.circle&&Math.abs(Math.hypot((x-g.x1)*w,(y-g.y1)*h)-Math.hypot((g.x2-g.x1)*w,(g.y2-g.y1)*h))<12)kind='end'
   else if(maskKey!=='radial'&&hit((g.x1+g.x2)/2,(g.y1+g.y2)/2))kind='move'
  }
- gesture={id:e.pointerId,x,y,kind,g};before=false;paint()
+ gesture={id:e.pointerId,x,y,kind,g}
+ if(mode==='grad'){
+  const layers=maskList(current.s,maskKey)
+  const index=maskIndex(current.s,maskKey)
+  Object.assign(gesture,{layers,index,target:kind==='new'?layers.length:index})
+ }
+ before=false;paint()
 }
 guides.onpointerleave=()=>{if(mode==='heal'){spotHover=null;drawGuides()}}
 guides.onpointermove=e=>{
@@ -312,7 +379,14 @@ guides.onpointermove=e=>{
  if(mode==='grad'&&maskKey==='radial'&&!next.circle&&(Math.abs(next.x2-next.x1)*w<4||Math.abs(next.y2-next.y1)*h<4))return
  if(Math.hypot((next.x2-next.x1)*w,(next.y2-next.y1)*h)<8)return
  guideLine=next
- if(mode==='grad'){current.s[maskKey]=next;drawGuides();change()}else drawGuides()
+ if(mode==='grad'){
+  const layers=gesture.layers.slice()
+  layers[gesture.target]=next
+  storeMasks(current.s,maskKey,layers)
+  selectMask(current.s,maskKey,gesture.target)
+  change()
+ }
+ drawGuides()
 }
 function finishGesture(e){
  if(gesture?.id!==e.pointerId)return
@@ -321,7 +395,13 @@ function finishGesture(e){
   current.s.spots??=[]
   current.s.spots.push({x:gesture.x,y:gesture.y,r:spotSize/100})
  }
- if(e.type!=='pointerup'&&mode==='grad')current.s[maskKey]=gesture.g
+ if(e.type!=='pointerup'&&mode==='grad'){
+  if(gesture.stroke)current.s.brush=gesture.g
+  else{
+   storeMasks(current.s,maskKey,gesture.layers)
+   selectMask(current.s,maskKey,gesture.index)
+  }
+ }
  if(mode==='angle'&&guideLine&&e.type==='pointerup'){
   const {x1,x2,y1,y2}=guideLine,[w,h]=dimensions()
   const tilt=(Math.atan2((y2-y1)*h,(x2-x1)*w)*180/Math.PI+225)%90-45

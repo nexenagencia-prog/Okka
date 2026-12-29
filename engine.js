@@ -101,8 +101,11 @@ function grade(pic,s,ref,ev){
  if(s.texture)detailBand(d,w,h,.0025,s.texture/70)
  if(s.clarity)detailBand(d,w,h,.018,s.clarity/65)
  if(s.haze)detailBand(d,w,h,.035,s.haze/100,true)
- if(s.gradient)localAdjust(pic,s.gradient)
- if(s.radial)localAdjust(pic,s.radial)
+ for(const group of [s.gradient,s.radial]){
+  if(Array.isArray(group)){
+   for(const layer of group)localAdjust(pic,layer)
+  }else if(group)localAdjust(pic,group)
+ }
  if(s.brush)localAdjust(pic,s.brush)
  if(s.glare)reduceGlare(pic)
  if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
