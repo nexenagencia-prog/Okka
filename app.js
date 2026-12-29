@@ -851,7 +851,94 @@ $('reset').onclick=resetPhoto
 $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
 $('expand').onclick=()=>stage.classList.toggle('full')
 $('rotatePhoto').onclick=rotate
-$('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
+// Zoom da prévia. Posições em pixels CSS, relativas ao centro da foto.
+;(()=>{
+ const lens=$('zoom'),bar=document.createElement('div'),points=new Map()
+ bar.id='photoMagnification'
+ bar.setAttribute('role','group')
+ bar.setAttribute('aria-label','Ampliação da foto')
+ bar.innerHTML='<button aria-label="Diminuir zoom">−</button><button title="Ajustar à tela" aria-label="Ajustar à tela"></button><button aria-label="Aumentar zoom">+</button>'
+ viewport.append(bar)
+ const [minus,fit,plus]=bar.children
+ let scale=1,x=0,y=0,moving=false
+ const title=canvas.title
+ function render(){
+  const on=scale>1
+  if(on){
+   const [w,h]=dimensions()
+   const limit=(offset,size,extent)=>{
+    const edge=Math.max(0,(size*scale-extent)/2)
+    return Math.max(-edge,Math.min(edge,offset))
+   }
+   x=limit(x,w,viewport.clientWidth);y=limit(y,h,viewport.clientHeight)
+   viewport.style.setProperty('--photo-transform','translate3d('+x+'px,'+y+'px,0) scale('+scale+')')
+  }else{x=y=0;viewport.style.removeProperty('--photo-transform')}
+  stage.classList.toggle('zoomed',on)
+  lens.setAttribute('aria-pressed',on)
+  lens.title=on?'Ajustar à tela':'Ampliar foto'
+  canvas.title=on?'Arraste para mover. Use a roda ou dois dedos para ampliar.':title
+  fit.textContent=Number(scale.toFixed(2)).toLocaleString('pt-BR')+'×'
+  plus.disabled=scale>=64
+ }
+ function zoom(value,ax=0,ay=0,dx=0,dy=0){
+  if(!pic||settling)return
+  if(split)toggleSplit(false)
+  const next=value<1.001?1:Math.min(64,value),ratio=next/scale
+  x=ax+(x-ax)*ratio+dx;y=ay+(y-ay)*ratio+dy
+  scale=next;render()
+ }
+ lens.onclick=()=>zoom(scale>1?1:2)
+ minus.onclick=()=>zoom(scale/Math.SQRT2)
+ plus.onclick=()=>zoom(scale*Math.SQRT2)
+ fit.onclick=()=>zoom(1)
+ function center(){
+  const r=viewport.getBoundingClientRect()
+  return [r.left+r.width/2,r.top+r.height/2]
+ }
+ canvas.addEventListener('wheel',e=>{
+  if(!pic||!e.deltaY||split||settling||points.size)return
+  e.preventDefault()
+  const [cx,cy]=center(),delta=e.deltaY*(e.deltaMode?16:1)
+  zoom(scale*Math.exp(-Math.max(-.6,Math.min(.6,delta*.0025))),e.clientX-cx,e.clientY-cy)
+ },{passive:false})
+ function geometry(){
+  const [a,b=a]=points.values()
+  return [(a.x+b.x)/2,(a.y+b.y)/2,Math.max(1,Math.hypot(b.x-a.x,b.y-a.y))]
+ }
+ canvas.addEventListener('pointerdown',e=>{
+  if(!pic||split||settling||e.button!==0)return
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(scale===1&&points.size===1)return
+  moving=true;cancelPhotoDrag()
+  e.preventDefault();e.stopImmediatePropagation()
+  canvas.setPointerCapture(e.pointerId)
+  canvas.classList.add('panning')
+ },true)
+ canvas.addEventListener('pointermove',e=>{
+  if(!points.has(e.pointerId))return
+  const [a,b,d]=geometry()
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(!moving)return
+  e.stopImmediatePropagation()
+  const [u,v,length]=geometry(),[cx,cy]=center()
+  zoom(scale*length/d,a-cx,b-cy,u-a,v-b)
+ },true)
+ function stop(){points.clear();moving=false;canvas.classList.remove('panning')}
+ for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(event,e=>{
+   if(!points.delete(e.pointerId)||!moving)return
+   e.stopImmediatePropagation()
+   if(!points.size)stop()
+  },true)
+ }
+ window.addEventListener('blur',stop)
+ new MutationObserver(()=>{
+  if(scale>1&&!stage.matches('.zoomed')){stop();scale=1;render()}
+ }).observe(stage,{attributes:true,attributeFilter:['class']})
+ new ResizeObserver(()=>{if(scale>1)render()}).observe(viewport)
+ render()
+})()
+
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
 window.onkeydown=e=>{
  if(e.key==='Escape'&&modal.open&&modal.classList.contains('sideLab')){modal.close();return}
