@@ -592,7 +592,7 @@ function openCollection(key){
 }
 function buildFolderStrip(){
  folderStrip.replaceChildren()
- for(const {name,id} of [{name:'Todos',id:'*'},{name:'CAM',id:'cam'},{name:'Cinema 08',id:'neo08'},{name:'Cinema F',id:'filmF'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
+ for(const {name,id} of [{name:'Todos',id:'*'},{name:'CAM',id:'cam'},{name:'PRO ONE',id:'proOne'},{name:'Cinema 08',id:'neo08'},{name:'Cinema F',id:'filmF'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
   const b=button(folderStrip,name,()=>openCollection(id))
   b.dataset.folder=id
   b.title=id==='*'?'Todos os presets':name
@@ -615,14 +615,14 @@ function presetFolder(key){
  const recipe=recipes.get(key)
  if(recipe)return recipe.folder
  if(catalog.moves && Object.hasOwn(catalog.moves,key))return catalog.moves[key]
- if(seasonKeys.includes(key))return isCam(key)?'cam':'season'
+ if(seasonKeys.includes(key))return lookCollection(key)
  if(filmFKeys.includes(key))return 'filmF'
  if(cinema08.some(row=>row[0]===key))return 'neo08'
  return cinemaInfo.has(key)||['1B','1C'].includes(key)?'*':''
 }
 function presetKeys(folder){
  const keys=new Set(['Original','1B','1C',...lrKeys.slice().reverse(),...seasonKeys,...cinemaInfo.keys(),...customNames().reverse(),...catalog.entries.map(e=>e.id).reverse()])
- return [...keys].filter(k=>folder==='*'?presetFolder(k)!=='cam':k!=='Original'&&presetFolder(k)===folder)
+ return [...keys].filter(k=>folder==='*'?!['cam','proOne'].includes(presetFolder(k)):k!=='Original'&&presetFolder(k)===folder)
 }
 function folderForm(only=false,moving=null){
  let target
@@ -650,7 +650,7 @@ function folderForm(only=false,moving=null){
   if(only||folder==='+'){
    const name=field.value.trim().normalize('NFC')
    if(!name)return fail('Digite o nome da pasta.')
-   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cam','cinema 08','cinema f','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
+   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cam','pro one','cinema 08','cinema f','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
    folder=crypto.randomUUID();next.folders.push({id:folder,name})
   }
   let entry

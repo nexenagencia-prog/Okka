@@ -83,7 +83,38 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  [[7,-12,0],[2,4,1],[-8,-8,3],[-32,11,-10],[-8,-50,0],[0,-56,-2],[0,-46,0],[0,-36,0]],-3,2],
  ['CAM 18','casal.rec','Jantar à noite · coral intenso, pele iluminada e fundo verde frio.',
  [1,39,135,218,255],[1,68,145,206,255],[1,56,123,189,251],[5,69,122,185,244],
- [[6,20,2],[-6,7,8],[-18,-35,3],[33,-38,-7],[-9,-15,3],[-14,-39,-7],[0,-39,0],[7,-15,1]],-3,6]
+ [[6,20,2],[-6,7,8],[-18,-35,3],[33,-38,-7],[-9,-15,3],[-14,-39,-7],[0,-39,0],[7,-15,1]],-3,6],
+ // PRO ONE · referências na ordem de envio
+ ['PRO 1','PRO ONE','Retrovisor · pretos azul-marinho, pele fria e reflexos de aço.',
+ [2,39,97,169,239],[2,49,108,168,238],[5,66,129,195,248],[10,84,149,215,255],
+ [[-7,-28,0],[-10,-31,6],[-12,-64,-5],[18,-58,-10],[13,-18,-8],[-8,12,-15],[0,-44,0],[0,-30,0]],-23,2],
+ ['PRO 2','PRO ONE','Bordô · vermelhos profundos, sombras petróleo e brancos perolados.',
+ [3,41,103,185,250],[3,55,124,194,252],[12,68,130,194,253],[19,75,137,201,255],
+ [[-12,22,-23],[-8,1,6],[-12,-45,0],[26,-49,3],[9,-24,-7],[-21,-34,-13],[0,-41,-7],[7,4,-11]],-14,3],
+ ['PRO 3','PRO ONE','Salinas · céu turquesa, vermelho vivo, pele bronzeada e areia clara.',
+ [0,44,131,214,255],[1,57,133,206,255],[2,66,130,192,248],[4,74,127,184,239],
+ [[-3,24,-9],[-5,9,-6],[-20,-25,5],[32,-42,-3],[6,24,-8],[-32,20,-22],[-16,-39,0],[18,-9,0]],3,9],
+ ['PRO 4','PRO ONE','Surfe ao entardecer · sombras de carvão e luz de cobre.',
+ [9,44,104,177,246],[4,63,148,223,255],[6,65,119,180,242],[10,70,107,149,222],
+ [[9,7,0],[-8,22,6],[-32,-9,3],[-5,-60,-8],[9,-53,-8],[-13,-56,-13],[0,-48,0],[14,-30,0]],-17,0],
+ ['PRO 5','PRO ONE','Cidade · concreto grafite, céu cinza-azulado e cores discretas.',
+ [9,48,111,179,243],[2,63,125,190,250],[3,64,129,195,249],[4,67,131,194,244],
+ [[0,-22,0],[-2,-12,3],[-6,-37,0],[10,-49,0],[3,-13,2],[-24,-4,-6],[0,-48,0],[0,-39,0]],-55,0],
+ ['PRO 6','PRO ONE','No barco · sombras azuladas, nuvens oliva e luz dourada na pele.',
+ [3,43,106,171,230],[2,60,126,196,251],[7,67,133,199,249],[14,78,127,180,220],
+ [[5,-8,0],[-3,9,3],[-9,-24,1],[-18,-36,-12],[-4,-33,-6],[-10,-24,-5],[0,-42,0],[0,-26,0]],-26,3],
+ ['PRO 7','PRO ONE','Pista · silhuetas suaves, meios-tons verde-petróleo e luz menta.',
+ [11,42,92,157,215],[3,58,113,173,233],[4,67,137,205,248],[7,70,134,191,224],
+ [[0,-16,-4],[-7,-16,-6],[4,-41,0],[19,-39,1],[-5,-14,-3],[-29,-29,-9],[0,-45,0],[0,-35,0]],-31,0],
+ ['PRO 8','PRO ONE','Chuva · pretos densos, azul ardósia e pele em tons de terra.',
+ [1,31,83,151,221],[1,56,118,181,242],[2,65,133,198,250],[4,73,142,206,254],
+ [[-3,-6,0],[-9,6,9],[-11,-44,-7],[8,-39,-20],[11,-23,-9],[-19,-21,-12],[0,-52,0],[0,-37,0]],-27,0],
+ ['PRO 9','PRO ONE','Campo · verdes secos, céu suave e tons de linho.',
+ [6,48,111,184,248],[4,68,137,203,255],[4,65,130,195,250],[5,61,116,172,226],
+ [[5,-12,0],[-3,-7,6],[-9,-13,-3],[-34,-32,-13],[-8,-33,5],[-26,-42,6],[0,-49,0],[0,-40,0]],-19,3],
+ ['PRO 10','PRO ONE','Contraluz · floresta verde-musgo e altas luzes amarelo-palha.',
+ [4,43,120,210,255],[2,65,144,218,255],[6,69,142,215,252],[6,58,103,166,217],
+ [[8,-15,0],[9,-6,4],[1,6,7],[-22,-17,-13],[-21,-49,-9],[-29,-59,2],[0,-55,0],[0,-46,0]],-17,1]
 ]
 const lrStorage='okka.lightroom.v1'
 let importedLooks=[]
@@ -93,6 +124,10 @@ function registerLook(id,title,detail,look,keys){
  names[id]=title;styles[id]={look};cinemaInfo.set(id,detail);keys.push(id)
 }
 function isCam(key){return /^CAM \d{2}$/.test(names[key])}
+function lookCollection(key){
+ if(/^PRO (?:[1-9]|10)$/.test(names[key]))return 'proOne'
+ return isCam(key)?'cam':'season'
+}
 function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
@@ -119,7 +154,7 @@ function xmpFor(i){
   return '<'+tag+'><rdf:Seq>'+look.curves[j].map((v,k)=>'<rdf:li>'+[0,64,128,191,255][k]+', '+v+'</rdf:li>').join('')+'</rdf:Seq></'+tag+'>'
  }).join('')
  return new Blob(['<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="'+rdf+'"><rdf:Description rdf:about="" xmlns:crs="'+crs+'" ',
- Object.entries(attrs).map(([k,v])=>'crs:'+k+'="'+v+'"').join(' '),'>',alt('Name',names[key]),alt('Group',isCam(key)?'CAM':'Okka Cinema 2026'),curves,'</rdf:Description></rdf:RDF></x:xmpmeta>'],{type:'application/rdf+xml'})
+ Object.entries(attrs).map(([k,v])=>'crs:'+k+'="'+v+'"').join(' '),'>',alt('Name',names[key]),alt('Group',lookCollection(key)==='proOne'?'PRO ONE':isCam(key)?'CAM':'Okka Cinema 2026'),curves,'</rdf:Description></rdf:RDF></x:xmpmeta>'],{type:'application/rdf+xml'})
 }
 function parseLook(xml,fileName){
  if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('XML inválido')
@@ -168,28 +203,28 @@ $('xmpImport').onclick=()=>{
  show('Importar presets XMP',`<div id="lrMenu"><button class="on" id="pickXmp">Escolher arquivos .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
  <p>Selecione um ou mais arquivos do dispositivo. O Okka aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
- <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
+ <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option><option value="proOne">PRO ONE</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
  <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar coleção .zip</button></div>
  <small>Interpretações originais do Okka. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
  const group=$('lrGroup')
- group.value=activeFolder==='cam'||(activeFolder!=='season'&&isCam(current.s.preset))?'cam':'season'
+ group.value=['cam','proOne','season'].includes(activeFolder)?activeFolder:lookCollection(current.s.preset)
  const selected=()=>Number(list.value)
  list.onchange=()=>{$('lrNote').textContent=cinemaInfo.get(seasonKeys[selected()])}
  group.onchange=()=>{
   list.replaceChildren()
   for(const [i,key] of seasonKeys.entries()){
-   if(isCam(key)===(group.value==='cam'))list.add(new Option(names[key],i))
+   if(lookCollection(key)===group.value)list.add(new Option(names[key],i))
   }
   const index=seasonKeys.indexOf(current.s.preset)
-  if(index>=0&&isCam(current.s.preset)===(group.value==='cam'))list.value=String(index)
+  if(index>=0&&lookCollection(current.s.preset)===group.value)list.value=String(index)
   $('lrZip').textContent='Baixar os '+list.options.length+' .zip'
   list.onchange()
  }
  group.onchange()
  $('lrOne').onclick=()=>download(xmpFor(selected()),names[seasonKeys[selected()]]+'.xmp')
  $('lrZip').onclick=async()=>{
-  const zip=archive(),file=group.value==='cam'?'CAM.zip':'Okka-Cinema-2026.zip'
+  const zip=archive(),file=group.value==='proOne'?'PRO ONE.zip':group.value==='cam'?'CAM.zip':'Okka-Cinema-2026.zip'
   for(const i of Array.from(list.options,o=>Number(o.value)))await zip.add(names[seasonKeys[i]]+'.xmp',xmpFor(i))
   download(zip.finish(),file)
  }

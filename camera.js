@@ -156,7 +156,7 @@
   const screen=q('#gpu')
   let gpu
   const buffer=document.createElement('canvas'),ctx=buffer.getContext('2d',{willReadFrequently:true})
-  const groups=new Map([['CAM',presetKeys('cam')],['Outros presets',presetKeys('*').filter(k=>k!=='Original'&&!catalog.folders.some(f=>f.id===presetFolder(k)))]])
+  const groups=new Map([['CAM',presetKeys('cam')],['PRO ONE',presetKeys('proOne')],['Outros presets',presetKeys('*').filter(k=>k!=='Original'&&!catalog.folders.some(f=>f.id===presetFolder(k)))]])
   for(const f of catalog.folders)groups.set(f.name+' · pessoais',presetKeys(f.id))
   for(const [name,keys] of groups)if(keys.length)folder.add(new Option(name,name))
   let selected='Original',settings=clean(),stream,frame,capture,photoOptions,epoch=0,devices=[],deviceId,revision=0
