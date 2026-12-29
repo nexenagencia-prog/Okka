@@ -228,11 +228,6 @@ dialog.exportChoices::backdrop{background:#08080830}
 .exportChoices button:focus:not(:focus-visible){outline:none}
 
 /* Folder navigation and client proofs */
-main nav #tools #projects,main nav #tools #spaceBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;gap:2px;width:42px;height:44px;color:var(--ink);background:transparent;border:0;border-radius:7px}
-main nav #tools #spaceBtn span{font-size:10px;letter-spacing:0}
-main nav #tools :is(#projects,#spaceBtn) svg{width:20px;height:20px}
-main nav #tools #spaceBtn{margin-bottom:7px}
-main nav #tools #spaceBtn svg{fill:var(--line)}
 main nav #tools{min-height:0;overflow:auto;scrollbar-width:none}
 #gallery .gHead{gap:8px;padding:10px 4%;flex-wrap:wrap}
 #gallery #gBack{gap:6px;white-space:nowrap;padding-right:10px;border-radius:6px;color:#d5d5d9}
@@ -278,7 +273,7 @@ main nav #tools{min-height:0;overflow:auto;scrollbar-width:none}
 #gallery .proofNav button{font-size:14px}
 #gallery .proofNav #proofDrop{font-size:12px}
 @media(max-width:820px){
- main nav #tools #spaceBtn{margin-bottom:0}
+
  main nav #tools button{flex:1;min-width:36px}
  #gallery .gHead{gap:5px;padding:7px 3%}
  #gallery .gHead strong{font-size:16px;flex:1;min-width:48px}
@@ -300,3 +295,38 @@ main nav #tools{min-height:0;overflow:auto;scrollbar-width:none}
 }
 
 #gallery #gFolders + .gSummary{margin-top:28px;border-top:1px solid #ffffff14;padding-top:20px}
+body #bar #spaceBtn{background:none;color:var(--ink);font-size:13px;flex:none;padding:0 6px}
+body #bar #spaceBtn:hover,main #paneSwitch #projectSettings:hover{background:var(--key)}
+main #paneSwitch #projectSettings{flex:0 0 30px;display:grid;place-items:center;padding:0;color:var(--ink)}
+main aside #paneSwitch button{min-width:0;padding-inline:2px}
+#projectMenu{position:fixed;inset:auto;margin:0;width:min(290px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:10px;background:var(--chrome);border:1px solid var(--edge);border-radius:13px;box-shadow:0 12px 35px #0005;color:var(--ink);font:13px system-ui}
+#projectMenu::backdrop{background:transparent}
+#projectMenu header,#projectMenu section>div{display:flex;align-items:center;gap:4px}
+#projectMenu button{display:block;min-width:0;text-align:left;border-radius:7px;color:inherit;background:transparent;padding:8px;font:inherit}
+#projectMenu header strong{margin:0 auto 0 7px;font-size:14px}
+#projectMenu header button:last-child{font-size:19px;line-height:1}
+#projectMenu input{background:var(--surface);color:inherit;width:100%;padding:9px;border-radius:7px;border:1px solid var(--edge);font:inherit;margin:6px 0}
+#projectMenu section{max-height:min(32dvh,280px);overflow:auto;padding-block:4px;scrollbar-width:thin;color:var(--muted)}
+#projectMenu section>div{border-radius:8px;padding-right:6px;color:var(--ink)}
+#projectMenu section button:first-child{flex:1}
+#projectMenu span,#projectMenu small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#projectMenu small{color:var(--muted);margin-top:3px}
+#projectMenu button[aria-pressed]{color:var(--muted);border:1px solid var(--edge);border-radius:50%;height:30px;width:30px;padding:0;text-align:center}
+#projectMenu .current,#projectMenu button:hover{background:var(--key)}
+#projectMenu button[aria-pressed=true]{background:var(--ink);color:var(--chrome)}
+#projectMenu footer{border-top:1px solid var(--edge);padding-top:6px;margin-top:6px}
+#projectMenu footer button{width:100%;padding:10px}
+main #mat #stage.cleanView.hasFilm{--film-height:68px}
+main #mat #stage.cleanView.hasFilm #film:not([hidden]){display:block;z-index:3}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage.cleanView.hasFilm :is(#viewport,#overlay){bottom:var(--film-height)}
+@media(max-width:820px){
+ main #mat #stage.cleanView.hasFilm{--film-height:62px}
+ body #bar #spaceBtn{font-size:12px;padding:0 2px}
+}
+@media(max-width:370px){body #bar #importTop{display:none}}
+#projectMenu::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}
+#projectMenu footer{position:static;display:grid;grid-template-columns:1fr;gap:1px;height:auto;background:transparent;padding:5px 0 0}
+#projectMenu footer button{text-align:left;min-height:36px}
+#projectMenu button[aria-pressed=false]{color:transparent;border-color:var(--muted)}
+#projectMenu button[aria-pressed=false]:hover{color:var(--ink)}
+#projectMenu>small{margin:7px 8px 10px;font-size:11px;white-space:normal}

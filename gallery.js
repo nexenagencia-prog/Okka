@@ -7,15 +7,92 @@ function bytes(n){
 const dialog=document.createElement('dialog');dialog.id='gallery';dialog.setAttribute('aria-label','Galeria')
 dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Salvar todas</button><button id="gNew">＋ Nova pasta</button></div><div class="gInside"><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
 document.body.append(dialog)
-const galleryIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>'
-const galleryBtn=$('projects')
-galleryBtn.innerHTML=galleryIcon
-galleryBtn.setAttribute('aria-label','Galeria · Todas as pastas')
-galleryBtn.title='Galeria · Todas as pastas'
-const spaceBtn=button($('tools'),'',()=>openGallery(true))
+const spaceBtn=button($('bar'),'Space',()=>openGallery(true))
 spaceBtn.id='spaceBtn';spaceBtn.title='Space · Pastas para clientes'
-spaceBtn.innerHTML=galleryIcon+'<span>Space</span>'
-$('tools').prepend(galleryBtn,spaceBtn)
+$('neoBrand').after(spaceBtn)
+
+const quick=document.createElement('dialog')
+quick.id='projectMenu';quick.setAttribute('aria-label','Pastas e projetos')
+quick.innerHTML='<header><strong>Pastas</strong><button aria-label="Fechar">×</button></header><input type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><section></section><small>Marque o círculo para validar o projeto.</small><footer><button id="newProject">＋ Novo projeto</button><button id="validated">Projetos validados</button></footer>'
+document.body.append(quick)
+quick.querySelector('header').insertBefore($('projects'),quick.querySelector('header button'))
+$('projects').onclick=()=>{quick.close();openGallery(false)}
+const settings=button(paneSwitch,'',openQuick)
+settings.id='projectSettings';settings.title='Configurações de pastas'
+settings.setAttribute('aria-label',settings.title);settings.setAttribute('aria-haspopup','dialog')
+settings.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.2 1.3 2.6-.7 2 3.5-1.9 1.9v2.8l1.9 1.9-2 3.5-2.6-.7-2.2 1.3L14 22h-4l-.7-2.6-2.2-1.3-2.6.7-2-3.5 1.9-1.9v-2.8L2.5 8.7l2-3.5 2.6.7 2.2-1.3Z"/><circle cx="12" cy="12" r="3.4"/></svg>'
+const search=quick.querySelector('input'),rows=quick.querySelector('section')
+let projectsList=[],validatedOnly=false
+function positionQuick(){
+ if(!quick.open)return
+ const r=settings.getBoundingClientRect()
+ quick.style.left=Math.max(8,Math.min(innerWidth-quick.offsetWidth-8,r.right-quick.offsetWidth))+'px'
+ quick.style.top=Math.max(8,r.bottom+6+quick.offsetHeight<=innerHeight-8?r.bottom+6:r.top-6-quick.offsetHeight)+'px'
+}
+window.addEventListener('resize',positionQuick)
+quick.querySelector('header button:last-child').onclick=()=>quick.close()
+quick.onclick=e=>{if(e.target===quick){
+ const r=quick.getBoundingClientRect()
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)quick.close()
+}}
+quick.onkeydown=e=>e.stopPropagation()
+quick.onclose=()=>settings.setAttribute('aria-expanded','false')
+quick.oncancel=e=>{if(quick.inert)e.preventDefault()}
+function isValidated(p){try{return localStorage.getItem('neo1.validated.'+p.id)==='1'}catch{return false}}
+function drawQuick(){
+ rows.replaceChildren()
+ $('validated').textContent=validatedOnly?'Todas as pastas':'Projetos validados'
+ quick.querySelector('strong').textContent=validatedOnly?'Validados':'Pastas'
+ for(const p of projectsList){
+  const checked=isValidated(p)
+  if((validatedOnly&&!checked)||!norm(p.name).includes(norm(search.value)))continue
+  const row=document.createElement('div')
+  rows.append(row)
+  const open=button(row,'',()=>changeProject(p))
+  open.innerHTML='<span></span><small></small>'
+  open.firstChild.textContent=p.name;open.title=p.name
+  open.lastChild.textContent=p.items.length+(p.items.length===1?' foto':' fotos')+(project?.id===p.id?' · Atual':'')
+  if(project?.id===p.id)row.classList.add('current')
+  const check=button(row,'✓',()=>{
+   try{
+    const key='neo1.validated.'+p.id
+    if(checked)localStorage.removeItem(key);else localStorage.setItem(key,'1')
+    drawQuick()
+   }catch{rows.textContent='Não foi possível salvar a validação.'}
+  })
+  check.title=(checked?'Remover validação de ':'Validar projeto ')+p.name
+  check.setAttribute('aria-label',check.title);check.setAttribute('aria-pressed',checked)
+ }
+ if(!rows.childElementCount)rows.textContent=search.value?'Nenhuma pasta encontrada.':validatedOnly?'Use o ✓ ao lado da pasta para validar o projeto.':'Crie um projeto para importar fotos.'
+ positionQuick()
+}
+search.oninput=drawQuick
+$('validated').onclick=()=>{validatedOnly=!validatedOnly;search.value='';drawQuick()}
+$('newProject').onclick=()=>{quick.close();closeCollection();switchPane(false);importFiles()}
+async function openQuick(){
+ if(quick.open||quick.inert)return
+ if($('rt')?.open&&$('rt').classList.contains('sideRetouch'))$('rt').finishEditing()
+ validatedOnly=false;search.value='';projectsList=[]
+ rows.textContent='Carregando…';quick.showModal();settings.setAttribute('aria-expanded','true');positionQuick()
+ try{
+  projectsList=(await read('projects')).sort((a,b)=>b.updated-a.updated)
+  drawQuick()
+ }catch{rows.textContent='Não foi possível carregar as pastas.'}
+}
+async function changeProject(p){
+ quick.inert=true
+ try{
+  if(project?.id!==p.id){
+   if(!project&&photos.some(a=>snap(a)!==snap(item(a.file,a.name)))&&!confirm('Há ajustes sem salvar. Trocar de pasta e perder esses ajustes?'))return
+   if(await flush()===false)throw Error()
+   const fresh=await read('projects',p.id),list=await loadFolderFiles(fresh)
+   if(!list.length)throw Error()
+   activate(fresh,list,Math.min(fresh.index||0,list.length-1))
+  }
+  closeCollection();switchPane(false);quick.close()
+ }catch{rows.textContent='Falha ao trocar de pasta. Confira o armazenamento.'}
+ finally{quick.inert=false}
+}
 const home=$('gBack')
 function trail(label){
  home.innerHTML=returnIcon+'<span></span>'
@@ -370,7 +447,7 @@ function copyForm(one){
 $('gSave').onclick=()=>copyForm(false)
 $('gCancel').onclick=()=>{$('gForm').hidden=true;msg.textContent=''}
 $('gForm').onsubmit=e=>{e.preventDefault();const name=$('gName').value.trim();if(name)perform(()=>saveFolder(name,single?[current]:photos,single?0:index))}
-$('projects').onclick=()=>openGallery(false)
+
 function openGallery(toSpace){
  if(busy||dialog.open)return
  trail("Editor");dialog.showModal();dialog.scrollTop=0;grid.replaceChildren();$('gForm').hidden=true;$('gSearch').value='';$('gOrder').value='date'
