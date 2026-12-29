@@ -88,53 +88,105 @@ function sliderLab(box,label,o,key,min,max,step,draw){
  box.append(row)
 }
 $('cropper').onclick=async()=>{
- const p=current,box=lab('Recortar','<canvas></canvas><select aria-label="Proporção"></select><div class="pair2"><input id="cw" type="number" min="1" placeholder="Largura"><input id="ch" type="number" min="1" placeholder="Altura"></div><label>Espelhar horizontalmente<input id="flipX" type="checkbox"></label><label>Espelhar verticalmente<input id="flipY" type="checkbox"></label>')
+ const p=current,box=lab('Recortar','<div class="cropSurface"><canvas></canvas><div class="cropFrame"></div></div><label>Espelhar horizontalmente<input id="flipX" type="checkbox"></label><label>Espelhar verticalmente<input id="flipY" type="checkbox"></label>')
  let src
- try{src=surface(await decode(p.file),p.rot,680)}catch{modal.close();return notify('Não foi possível ler a imagem')}
- if(!box.isConnected||!modal.open)return
- const dest=box.firstChild,sel=box.querySelector('select'),o={x:.5,y:.5,zoom:1,r:0,pitch:0,yaw:0,...p.s.crop,angle:p.s.angle||0}
- for(const name of ['Original','1:1','1:4','3:5','4:5','9:16','16:9','3:2','2:3','Livre']){
- const [a,b]=name.split(':').map(Number)
- sel.add(new Option(name,name==='Livre'?-1:a/b||0))}
- sel.value=String(o.r);if(!sel.value)sel.value='-1'
+ try{src=surface(await decode(p.file),p.rot,1440)}catch{modal.close();return notify('Não foi possível ler a imagem')}
+ if(!box.isConnected||!modal.open||p!==current)return
+ const W=src.width,H=src.height,area=box.firstChild,frame=area.lastChild
+ area.firstChild.replaceWith(src)
  box.classList.add('cropLab')
+ area.setAttribute('aria-label','Arraste os cantos e as bordas para recortar ou o centro para mover')
+ const o={x:.5,y:.5,zoom:1,r:0,pitch:0,yaw:0,...p.s.crop,angle:p.s.angle||0}
+ const [left,top,width,height]=bounds(W,H,o)
+ let rect={x:left,y:top,w:width,h:height},ratio=0,drag=null
  const ratios=document.createElement('div')
- ratios.className='ratios'
- ratios.id='ratioGrid'
- ratios.setAttribute('role','group')
- ratios.setAttribute('aria-label','Proporção')
- sel.hidden=true
- for(const opt of sel.options){
-  button(ratios,opt.text,()=>{sel.value=opt.value;sel.onchange()})
- }
+ ratios.className='ratios';ratios.id='ratioGrid'
+ ratios.setAttribute('role','group');ratios.setAttribute('aria-label','Proporção')
  box.prepend(ratios)
- function draw(){
- for(const [i,b] of Array.from(ratios.children).entries())b.setAttribute('aria-pressed',i===sel.selectedIndex)
- $('cw').parentElement.hidden=sel.value!='-1'
- $('cw').parentElement.style.display=sel.value=='-1'?'flex':'none'
- const a=framed(src,{rot:0,s:{crop:o,angle:o.angle}},680)
- dest.width=a.width;dest.height=a.height
- const g=dest.getContext('2d');g.drawImage(a,0,0);g.fillStyle='#ffffff88'
- for(const k of [1/3,2/3]){g.fillRect(k*a.width,0,1,a.height);g.fillRect(0,k*a.height,a.width,1)}
- }
- $('cw').value=Math.round((o.r||src.width/src.height)*1000);$('ch').value=1000
- sel.onchange=$('cw').oninput=$('ch').oninput=()=>{o.r=+sel.value<0?clamp(+$('cw').value/(+$('ch').value||1),.05,20):+sel.value;draw()}
- for(const [id,k] of [['flipX','flip'],['flipY','vertical']]){$(id).checked=!!o[k];$(id).onchange=()=>{o[k]=$(id).checked;draw()}}
- dest.onpointerdown=e=>{dest.setPointerCapture(e.pointerId)}
- dest.onpointermove=e=>{if(dest.hasPointerCapture(e.pointerId)){
- const [,,w,h]=bounds(src.width,src.height,o)
- o.x=clamp(o.x-e.movementX/dest.clientWidth*w/Math.max(1,src.width-w))
- o.y=clamp(o.y-e.movementY/dest.clientHeight*h/Math.max(1,src.height-h));draw()}}
- for(const a of [['Zoom','zoom',1,5,.01],['Endireitar','angle',-45,45,.1],['Vertical','pitch',-50,50,1],['Horizontal','yaw',-50,50,1]])sliderLab(box,a[0],o,...a.slice(1),draw)
  const more=document.createElement('details')
- more.innerHTML='<summary>Endireitar, espelhar e ajustar perspectiva</summary>'
- const rows=[...box.querySelectorAll('label')]
- const zoom=rows.splice(2,1)[0]
- more.append(...rows)
- box.append(zoom,more)
+ more.innerHTML='<summary>Endireitar, espelhar e ajustar perspectiva</summary><canvas></canvas>'
+ const preview=more.lastChild
+ function updatePreview(){
+  if(!more.open)return
+  const a=framed(src,{rot:0,s:{crop:o,angle:o.angle}},680)
+  preview.width=a.width;preview.height=a.height
+  preview.getContext('2d').drawImage(a,0,0)
+ }
+ function update(next){
+  rect=next
+  const {x,y,w,h}=rect
+  o.r=ratio||w/h
+  o.zoom=Math.max(1,Math.min(W,H*o.r)/w)
+  o.x=W-w>.0001?clamp(x/(W-w)):.5
+  o.y=H-h>.0001?clamp(y/(H-h)):.5
+  draw()
+ }
+ function draw(){
+  Object.assign(frame.style,{left:rect.x/W*100+'%',top:rect.y/H*100+'%',width:rect.w/W*100+'%',height:rect.h/H*100+'%'})
+  frame.style.cursor=rect.w>=W&&rect.h>=H?'crosshair':'move'
+  updatePreview()
+ }
+ for(const name of ['Livre','Original','1:1','1:4','3:5','4:5','5:4','9:16','16:9','3:2','2:3']){
+  const b=button(ratios,name,()=>{
+   for(const item of ratios.children)item.setAttribute('aria-pressed',item===b)
+   if(name==='Livre'){ratio=0;return}
+   const [a,d]=name.split(':').map(Number)
+   ratio=name==='Original'?W/H:a/d
+   const w=Math.min(W,H*ratio),h=w/ratio
+   update({x:clamp(rect.x+rect.w/2-w/2,0,W-w),y:clamp(rect.y+rect.h/2-h/2,0,H-h),w,h})
+  })
+  b.setAttribute('aria-pressed',name==='Livre')
+ }
+ for(const side of ['n','e','s','w','nw','ne','sw','se']){
+  const handle=document.createElement('span')
+  handle.dataset.edge=side
+  handle.style.cursor=side+'-resize'
+  frame.append(handle)
+ }
+ function point(e){
+  const r=area.getBoundingClientRect()
+  return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}
+ }
+ area.onpointerdown=e=>{
+  if(drag||e.button!==0)return
+  e.preventDefault()
+  const start=point(e),edge=e.target.dataset.edge
+  const move=!edge&&frame.contains(e.target)&&(rect.w<W||rect.h<H)
+  drag={id:e.pointerId,start,edge,move,base:rect}
+  area.setPointerCapture(e.pointerId)
+ }
+ area.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const {start,edge,move,base:b}=drag,v=point(e),dx=v.x-start.x,dy=v.y-start.y
+  if(move)return update({...b,x:clamp(b.x+dx,0,W-b.w),y:clamp(b.y+dy,0,H-b.h)})
+  const min=Math.min(W/5,H/5,32*W/area.clientWidth)
+  if(!edge&&Math.max(Math.abs(dx),Math.abs(dy))<min/3)return
+  // The opposite edge stays anchored. Side handles expand around the centre
+  // on the other axis when an aspect ratio is locked.
+  const sx=edge?(edge.includes('w')?-1:edge.includes('e')?1:0):Math.sign(dx)||1
+  const sy=edge?(edge.includes('n')?-1:edge.includes('s')?1:0):Math.sign(dy)||1
+  const ax=edge?b.x+b.w*(1-sx)/2:start.x,ay=edge?b.y+b.h*(1-sy)/2:start.y
+  const maxW=sx?(sx>0?W-ax:ax):2*Math.min(ax,W-ax)
+  const maxH=sy?(sy>0?H-ay:ay):2*Math.min(ay,H-ay)
+  if(maxW<1||maxH<1)return
+  let w=(edge?b.w:0)+sx*dx,h=(edge?b.h:0)+sy*dy
+  if(ratio){
+   const limit=Math.min(maxW,maxH*ratio)
+   const size=!sx?h*ratio:!sy?w:(w+h/ratio)/(1+1/(ratio*ratio))
+   w=clamp(size,Math.min(limit,min*Math.max(1,ratio)),limit);h=w/ratio
+  }else{
+   w=clamp(w,Math.min(min,maxW),maxW);h=clamp(h,Math.min(min,maxH),maxH)
+  }
+  update({x:ax-w*(1-sx)/2,y:ay-h*(1-sy)/2,w,h})
+ }
+ area.onlostpointercapture=area.onpointercancel=area.onpointerup=e=>{if(drag?.id===e.pointerId)drag=null}
+ for(const [id,k] of [['flipX','flip'],['flipY','vertical']]){$(id).checked=!!o[k];$(id).onchange=()=>{o[k]=$(id).checked;updatePreview()}}
+ more.append(...box.querySelectorAll('label'))
+ for(const a of [['Endireitar','angle',-45,45,.1],['Vertical','pitch',-50,50,1],['Horizontal','yaw',-50,50,1]])sliderLab(more,a[0],o,...a.slice(1),updatePreview)
+ more.ontoggle=()=>{area.hidden=more.open;updatePreview()}
+ box.append(more)
  const actions=document.createElement('div')
- actions.className='cropActions'
- box.append(actions)
+ actions.className='cropActions';box.append(actions)
  button(actions,'Aplicar recorte',()=>{const {angle,...crop}=o;p.s.crop=crop;p.s.angle=angle;modal.close();openPhoto(index)},true)
  button(actions,'Restaurar',()=>{delete p.s.crop;p.s.angle=0;modal.close();openPhoto(index)})
  button(actions,'Cancelar',()=>modal.close());draw()

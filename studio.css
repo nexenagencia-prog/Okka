@@ -20,3 +20,31 @@ body #toast{color:#16161a;background:#f7f7fa;bottom:80px}
 .lightUI #suite button:not(#apply){color:#24242b;background:#0001}
 #modal .lab input[type=number]{min-width:0;width:46%}
 #modal .lab small{line-height:1.5;color:#bcbcc3}
+
+#modal:has(.cropLab){width:min(760px,96vw)}
+#modal .cropLab #ratioGrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+#modal .cropLab #ratioGrid button:first-child{grid-column:span 2}
+#modal .lab.cropLab{grid-template-columns:minmax(0,1fr)}
+#modal .lab.cropLab .cropSurface{
+ position:relative;margin:8px auto;width:fit-content;max-width:100%;touch-action:none;
+ user-select:none;-webkit-user-select:none;cursor:crosshair;isolation:isolate
+}
+#modal .lab.cropLab .cropSurface canvas{display:block;max-height:54dvh;border-radius:0;pointer-events:none}
+.cropFrame{position:absolute;box-shadow:0 0 0 1600px #0008,inset 0 0 0 1px #fffe}
+.cropSurface{overflow:hidden}
+.cropFrame span{position:absolute;display:grid;place-items:center;touch-action:none}
+.cropFrame span::after{content:'';display:block;filter:drop-shadow(0 1px 1px #0008)}
+.cropFrame [data-edge=n],.cropFrame [data-edge=s]{width:100%;height:min(23px,32%)}
+.cropFrame [data-edge=w],.cropFrame [data-edge=e]{height:100%;width:min(23px,32%)}
+.cropFrame [data-edge$=e]{right:0;justify-items:end}
+.cropFrame [data-edge$=w]{left:0;justify-items:start}
+.cropFrame [data-edge^=n]{top:0;align-items:start}
+.cropFrame [data-edge^=s]{bottom:0;align-items:end}
+.cropFrame :is([data-edge=n],[data-edge=s])::after{width:22px;height:3px;background:white}
+.cropFrame :is([data-edge=w],[data-edge=e])::after{height:22px;width:3px;background:white}
+.cropFrame span:is([data-edge=nw],[data-edge=ne],[data-edge=sw],[data-edge=se]){width:min(32px,35%);height:min(32px,35%)}
+.cropFrame span:is([data-edge=nw],[data-edge=ne],[data-edge=sw],[data-edge=se])::after{width:15px;height:15px;border:solid white;border-width:0}
+.cropFrame span[data-edge=nw]::after{border-width:3px 0 0 3px!important}
+.cropFrame span[data-edge=ne]::after{border-width:3px 3px 0 0!important}
+.cropFrame span[data-edge=sw]::after{border-width:0 0 3px 3px!important}
+.cropFrame span[data-edge=se]::after{border-width:0 3px 3px 0!important}
