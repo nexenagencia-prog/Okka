@@ -29,7 +29,10 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  [[4,8,-2],[-4,17,7],[-20,4,4],[23,-51,-6],[5,9,-2],[-18,-21,-14],[0,-65,0],[0,-37,0]],-8,8],
  ['Summit Run','Max Pawlikowsky','Aventura · contraste forte, rocha fria e vegetação cor de cobre.',
  [2,44,122,209,250],[0,60,133,197,253],[2,62,125,190,251],[7,72,127,186,247],
- [[5,3,0],[-9,13,2],[-27,-6,-5],[-40,-49,-16],[0,-17,-4],[-8,-28,-14],[0,-45,0],[0,-25,0]],-9,9]
+ [[5,3,0],[-9,13,2],[-27,-6,-5],[-40,-49,-16],[0,-17,-4],[-8,-28,-14],[0,-45,0],[0,-25,0]],-9,9],
+ ['REC 01','casal.rec','Retrato em luz natural, pele dourada, verdes oliva e brancos cremosos.',
+ [4,54,124,193,251],[1,67,138,201,255],[1,63,128,191,252],[0,52,108,169,240],
+ [[3,-2,-3],[1,-14,3],[2,-15,-8],[-30,-3,-19],[-18,-32,-8],[-9,-36,-5],[0,-25,0],[6,-15,0]],-4,2]
 ]
 const lrStorage='okka.lightroom.v1'
 let importedLooks=[]
@@ -112,7 +115,7 @@ $('xmpImport').onclick=()=>{
  <p>Selecione um ou mais arquivos do dispositivo. O Okka aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
  <label for="lrSelect">Cinema 2026</label><select id="lrSelect"></select><p id="lrNote"></p>
- <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar os 10 .zip</button></div>
+ <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar os ${seasonData.length} .zip</button></div>
  <small>Interpretações originais do Okka. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
  seasonData.forEach(([name],i)=>list.add(new Option(name,i)))
