@@ -260,7 +260,9 @@
      const s=structuredClone(settings),ref=structuredClone(styles[s.preset])
      const v=(s.vignette||0)+(ref?.look?.vignette||0)*s.mix/100
      for(const p of [s,ref?.look])if(p){
-      for(const key of ['vignette','sharp','texture','clarity','haze','radial','gradient','brush','spots','retouch','skyMask','glare','zones','portrait','protect','skin'])delete p[key]
+      // grade multiplies these values even when disabled. Undefined makes RGB NaN.
+      p.vignette=0;p.sharp=0
+      for(const key of ['texture','clarity','haze','radial','gradient','brush','spots','retouch','skyMask','glare','zones','portrait','protect','skin'])delete p[key]
      }
      if(ref)delete ref.filmGrain
      const pic=new ImageData(1089,33),d=pic.data

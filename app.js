@@ -563,7 +563,7 @@ function commitCatalog(next){
 }
 function settingsFor(n,previous){
  const recipe=recipes.get(n)
- if(recipe)return {...structuredClone(recipe.settings),spots:previous.spots,retouch:previous.retouch,skyMask:previous.skyMask}
+ if(recipe)return {...structuredClone(recipe.settings),crop:previous.crop,angle:previous.angle,spots:previous.spots,retouch:previous.retouch,skyMask:previous.skyMask}
  const next={...previous,preset:n,mix:100}
  delete next.basePreset
  return next
@@ -641,6 +641,7 @@ function folderForm(only=false){
    if(['Original','Off',...Object.values(names),...customNames()].some(k=>k.toLowerCase()===name.toLowerCase()))return fail('Esse nome já está em uso.')
    const id='recipe-'+crypto.randomUUID()
    const settings=structuredClone(current.s)
+   delete settings.crop;delete settings.angle
    delete settings.spots
    delete settings.skyMask;delete settings.retouch;delete settings.upscale
    settings.basePreset=settings.basePreset||settings.preset
@@ -851,24 +852,56 @@ function updateReset(){
  const focusReset=$('focusReset')
  if(focusReset)focusReset.textContent=label
 }
+function withoutEdits(s){
+ const next=clean()
+ if(s.crop)next.crop=s.crop
+ if(s.angle)next.angle=s.angle
+ return next
+}
+function hasEdits(s){
+ const initial=clean()
+ return Object.keys(s).some(k=>k!=='angle'&&k!=='crop'&&s[k]!==initial[k])
+}
 function resetPhoto(){
  const previous=resetHistory.get(current.s)
  if(previous){
-  current.s=previous.s
-  current.rot=previous.rot
+  current.s={...previous,crop:current.s.crop,angle:current.s.angle}
  }else{
-  const original=clean()
-  if(!current.rot&&JSON.stringify(current.s)===JSON.stringify(original)){
-   notify('Esta foto já está sem ajustes.')
-   return
-  }
-  resetHistory.set(original,{s:structuredClone(current.s),rot:current.rot})
+  if(!hasEdits(current.s))return notify('Esta foto já está sem ajustes.')
+  const original=withoutEdits(current.s)
+  resetHistory.set(original,structuredClone(current.s))
   current.s=original
-  current.rot=0
  }
  openPhoto(index)
  if(matchMedia('(max-width:820px)').matches&&!focusing()&&!expandedView())stage.scrollIntoView({block:'start'})
 }
+function confirmResetAll(){
+ const list=photos
+ const dialog=document.createElement('dialog')
+ dialog.id='resetAllDialog'
+ dialog.setAttribute('aria-labelledby','resetQuestion')
+ dialog.setAttribute('aria-describedby','resetScope')
+ dialog.innerHTML='<strong id="resetQuestion">Tem certeza que deseja redefinir todas?</strong><p id="resetScope"></p><div></div>'
+ dialog.querySelector('p').textContent='Fotos na pasta atual: '+list.length+'. Os recortes serão mantidos.'
+ const actions=dialog.querySelector('div')
+ button(actions,'Não',()=>dialog.close()).autofocus=true
+ button(actions,'Sim',()=>{
+  dialog.close()
+  if(photos!==list)return
+  const changed=list.filter(p=>hasEdits(p.s))
+  if(!changed.length)return notify('Todas as fotos já estão sem ajustes.')
+  remember(changed.map(p=>[p,snap(p)]))
+  for(const p of changed)p.s=withoutEdits(p.s)
+  slideCache.clear()
+  redraw()
+  notify('Ajustes redefinidos. Use a seta Desfazer para recuperar o lote.')
+ })
+ dialog.onkeydown=e=>e.stopPropagation()
+ dialog.onclose=()=>dialog.remove()
+ document.body.append(dialog)
+ dialog.showModal()
+}
+button($('reset').parentElement,'Redefinir todas',confirmResetAll).id='resetAll'
 $('reset').onclick=resetPhoto
 $('compare').onclick=()=>{if(split)toggleSplit(false);before=!before;syncComparison()}
 $('expand').onclick=()=>stage.classList.toggle('full')

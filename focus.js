@@ -114,6 +114,7 @@ function options(){
   else slider('Intensidade',0,100,1,s.mix,'%',v=>{s.mix=v;controls();change()})
   button(el,'Salvar novo preset',()=>folderForm())
   button(el,$('resetLabel').textContent,resetPhoto).id='focusReset'
+  button(el,'Redefinir todas',confirmResetAll)
   button(el,'Voltar aos ajustes',()=>focusMode(false))
  }else if(mode==='heal'){
   slider('Raio do retoque',.3,6,.1,spotSize,'%',v=>{spotSize=v})

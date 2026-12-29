@@ -603,3 +603,13 @@ main #tools .panelMode svg{width:20px;height:20px}
  main:not(.wide,.focused,.touchStudio) #panel #edit .presets.expanded #quick{max-height:40dvh}
  main:not(.wide,.focused,.touchStudio) nav #tools button.panelMode{height:42px}
 }
+
+main #panel .resetRow{display:flex;flex-wrap:wrap;gap:3px}
+main #panel .resetRow :is(#reset,#resetAll){flex:1 0 114px;width:auto;white-space:nowrap;font-size:12px;padding:0 4px;height:38px;background:transparent;color:var(--muted);box-shadow:none;border:0;border-radius:9px}
+main #panel .resetRow :is(#reset,#resetAll):hover{color:var(--ink);background:#8882}
+#resetAllDialog{width:min(314px,92vw);padding:20px;text-align:center;border-radius:19px;box-shadow:0 16px 55px #0006}
+#resetAllDialog strong{display:block;font-size:16px;font-weight:550;line-height:1.35}
+#resetAllDialog p{font-size:13px;line-height:1.45;color:#c2c2c6;margin:9px 0 17px}
+#resetAllDialog div{display:flex;gap:9px}
+#resetAllDialog button{flex:1;height:41px;border-radius:11px;background:#333337;color:white}
+#resetAllDialog button:last-child{color:#ffaaa5}
