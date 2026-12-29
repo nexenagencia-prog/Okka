@@ -30,7 +30,7 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  ['Summit Run','Max Pawlikowsky','Aventura · contraste forte, rocha fria e vegetação cor de cobre.',
  [2,44,122,209,250],[0,60,133,197,253],[2,62,125,190,251],[7,72,127,186,247],
  [[5,3,0],[-9,13,2],[-27,-6,-5],[-40,-49,-16],[0,-17,-4],[-8,-28,-14],[0,-45,0],[0,-25,0]],-9,9],
- ['REC 01','casal.rec','Retrato em luz natural, pele dourada, verdes oliva e brancos cremosos.',
+ ['CAM 01','casal.rec','Retrato em luz natural, pele dourada, verdes oliva e brancos cremosos.',
  [4,54,124,193,251],[1,67,138,201,255],[1,63,128,191,252],[0,52,108,169,240],
  [[3,-2,-3],[1,-14,3],[2,-15,-8],[-30,-3,-19],[-18,-32,-8],[-9,-36,-5],[0,-25,0],[6,-15,0]],-4,2]
 ]
