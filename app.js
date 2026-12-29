@@ -31,7 +31,7 @@ modal.addEventListener('close',()=>{
 })
 let timer
 function notify(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').style.display='block';timer=setTimeout(()=>$('toast').style.display='none',3300)}
-const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração'},Detalhe:{texture:'Textura',clarity:'Clareza',haze:'Desembaçar',sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
+const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras',whites:'Brancos',blacks:'Pretos'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração'},Detalhe:{texture:'Textura',clarity:'Clareza',haze:'Desembaçar',sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
 function clean(){return {auto:false,preset:'Original',...Object.fromEntries(Object.values(groups).flatMap(g=>Object.keys(g).map(k=>[k,k==='mix'?100:0])))}}
 const item=(file,name)=>({file,name,s:clean(),rot:0})
 let photos=['Aurora','Brisa','Sol','Sombra','Âmbar'].map((n,i)=>item(i+'.webp',n+' 0'+(i+1)+'.webp')),index=0,current=photos[0],tab='Luz',pic=null,ev=0,before=false,seq=0,frame
@@ -282,6 +282,20 @@ async function openPhoto(n,prepared=null){
  let c=cropped(surface(img,p.rot,1440),p.s.crop);canvas.width=c.width;canvas.height=c.height;fitFrame();setBase(c);paint();refreshFocus()
  }catch{$('format').textContent='Formato incompatível';notify('Tente uma foto JPEG, PNG ou WebP.')}
 }
+function clipStats({data}){
+ const meter=$('clipStats')
+ if(!meter)return
+ let dark=0,bright=0,total=0
+ for(let i=0;i<data.length;i+=4){
+  if(!data[i+3])continue
+  const v=data[i]+data[i+1]+data[i+2]
+  if(v===0)dark++
+  if(v===765)bright++
+  total++
+ }
+ const pct=n=>(100*n/Math.max(1,total)).toFixed(1).replace('.',',')+'%'
+ meter.innerHTML='<span style="color:'+(dark?'#98bbff':'inherit')+'">Preto puro '+pct(dark)+'</span><span style="color:'+(bright?'#ffad9c':'inherit')+'">Branco puro '+pct(bright)+'</span>'
+}
 function paint(){
  syncComparison()
  cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>{
@@ -291,7 +305,7 @@ function paint(){
  const scale=s.upscale?Math.min(2,2880/Math.max(pic.width,pic.height)):1
  if(canvas.width!==Math.round(pic.width*scale)||canvas.height!==Math.round(pic.height*scale)){
  canvas.width=Math.round(pic.width*scale);canvas.height=Math.round(pic.height*scale);fitFrame()}
- if(s.upscale)drawEnhanced(canvas,edited);else ctx.putImageData(edited,0,0);drawHistogram(edited);film.live(current,canvas);liveTile();drawGuides()
+ if(s.upscale)drawEnhanced(canvas,edited);else ctx.putImageData(edited,0,0);drawHistogram(edited);clipStats(edited);film.live(current,canvas);liveTile();drawGuides()
  })}
 function change(){if(resetHistory.delete(current.s))updateReset();scheduleSave();edited=null;before=held!==null;paint()}
 function setStyle(n){current.s={...settingsFor(n,current.s),crop:current.s.crop,upscale:current.s.upscale};if(pic)reframe();controls();change();refreshFocus()}
@@ -341,6 +355,14 @@ function controls(){
  let input=l.lastChild;input.min=['mix','sharp','vignette'].includes(k)?0:-100;input.max=100;input.value=current.s[k]??0
  function update(){let v=+input.value;l.querySelector('output').value=k==='exposure'?(v/50).toFixed(2)+' EV':v+(k==='mix'?'%':'');input.style.setProperty('--p',(v-input.min)/(100-input.min)*100+'%')}
  input.oninput=()=>{current.s[k]=+input.value;update();change()};input.ondblclick=()=>{input.value=clean()[k];input.oninput()};update();$('sliders').append(l)
+ }
+ if(tab==='Luz'){
+  const meter=document.createElement('div')
+  meter.id='clipStats';meter.setAttribute('aria-label','Recorte de tons na prévia')
+  meter.style.cssText='display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#b6b6bc;font-variant-numeric:tabular-nums;padding:6px 0'
+  meter.title='Porcentagem de pixels em preto puro e branco puro na prévia'
+  $('sliders').append(meter)
+  if(edited)clipStats(edited)
  }
  if(tab==='Detalhe'){
   const actions=document.createElement('div')

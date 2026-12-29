@@ -10,5 +10,11 @@
       "destination": "/",
       "permanent": false
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/provas",
+      "schedule": "30 5 * * *"
+    }
   ]
 }

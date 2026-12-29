@@ -1,0 +1,47 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Galeria do cliente</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101012;color:#fafafa;font:14px system-ui;display:grid;height:100vh;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header,footer{display:flex;align-items:center;justify-content:center;gap:18px;padding:18px}header{padding-top:max(18px,env(safe-area-inset-top))}footer{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+h1{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}main{position:relative;display:grid;place-items:center;overflow:hidden}canvas{position:absolute;width:100%;height:100%;object-fit:contain}p{padding:18px;text-align:center;color:#ccc}button{background:#252528;border:1px solid #ffffff18;border-radius:24px;color:inherit;min-height:44px;padding:0 18px;font:inherit}button:disabled{opacity:.4}output{font-variant-numeric:tabular-nums;color:#bbb}@media print{body{display:none}}
+</style></head><body>
+<header><h1>Galeria do cliente</h1></header><main><canvas hidden aria-label="Prévia da fotografia"></canvas><p role="status">Abrindo galeria…</p></main>
+<footer><button disabled>Anterior</button><output aria-live="polite"></output><button disabled>Próxima</button></footer>
+<script>
+const key=location.hash.slice(1),canvas=document.querySelector('canvas'),statusText=document.querySelector('p'),[prev,next]=document.querySelectorAll('button')
+let meta,index=0,version=0,startX
+async function read(index){
+ const r=await fetch('/api/provas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'read',key,index}),cache:'no-store'})
+ if(!r.ok)throw Error(r.status===404||r.status===410?'Link inválido, expirado ou revogado.':'Erro de conexão. Recarregue a página.')
+ return r
+}
+function clear(){canvas.hidden=true;canvas.width=1}
+async function display(i){
+ if(!meta||i<0||i>=meta.count)return
+ const v=++version
+ index=i;prev.disabled=i===0;next.disabled=i===meta.count-1
+ clear();statusText.textContent='Carregando…'
+ document.querySelector('output').textContent=(i+1)+' / '+meta.count
+ try{
+  const img=await createImageBitmap(await (await read(i)).blob())
+  if(version===v){
+   canvas.width=img.width;canvas.height=img.height;canvas.getContext('2d').drawImage(img,0,0)
+   canvas.hidden=false;statusText.textContent=''
+  }
+  img.close()
+ }catch(e){if(version===v)statusText.textContent=e.message}
+}
+read().then(r=>r.json()).then(data=>{meta=data;document.querySelector('h1').textContent=data.title;display(0)}).catch(e=>statusText.textContent=e.message)
+prev.onclick=()=>display(index-1);next.onclick=()=>display(index+1)
+document.oncontextmenu=document.ondragstart=()=>false
+document.onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&['s','p'].includes(e.key.toLowerCase()))e.preventDefault()
+ if(e.key==='ArrowLeft')prev.click()
+ if(e.key==='ArrowRight')next.click()
+}
+canvas.ontouchstart=e=>{startX=e.touches.length===1?e.touches[0].clientX:null}
+canvas.ontouchend=e=>{if(startX==null)return;const dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>55)display(index-Math.sign(dx))}
+document.onvisibilitychange=()=>{if(document.hidden){++version;clear()}else display(index)}
+</script></body></html>

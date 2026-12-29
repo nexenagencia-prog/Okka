@@ -432,3 +432,12 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
  #modal:has(#recipeName) article :is(input,select,button.on){height:42px}
  #modal:has(#recipeName) article :is(input,select){font-size:16px}
 }
+#gallery #goSpace{background:#ebebed;color:#171719;font-weight:500}
+#gallery .markModes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#gallery #proofSettings :is(input,button,select){min-width:0;max-width:100%}
+#gallery #proofSettings [hidden]{display:none!important}
+#gallery #proofSettings #proofMark{width:17px}
+#gallery #proofSettings #removeProof{color:#efb8b8}
+#gallery #proofSettings #linkProof{user-select:all}
+#gallery #proofSettings #proofStatus{position:sticky;bottom:8px;background:#202025;border-radius:8px;padding:8px}
+#gallery #proofSettings #proofStatus:empty{display:none}

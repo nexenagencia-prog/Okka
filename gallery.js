@@ -7,8 +7,8 @@ function bytes(n){
 const dialog=document.createElement('dialog');dialog.id='gallery';dialog.setAttribute('aria-label','Galeria')
 dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Salvar todas</button><button id="gNew">＋ Nova pasta</button></div><div class="gInside"><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
 mat.append(dialog)
-const spaceBtn=button($('bar'),'Space',()=>{if(!busy)inlineGallery()?spaceHome():openGallery(true)})
-spaceBtn.id='spaceBtn';spaceBtn.title='Space · Pastas para clientes'
+const spaceBtn=button($('bar'),'Clientes',()=>{if(!busy)inlineGallery()?spaceHome():openGallery(true)})
+spaceBtn.id='spaceBtn';spaceBtn.title='Salvos para clientes'
 $('neoBrand').after(spaceBtn)
 
 const quick=document.createElement('dialog')
@@ -118,7 +118,7 @@ function trail(label){
 trail('Editor')
 const filesSelected=new Set()
 let picking=false,destination=''
-const goSpace=button(dialog.querySelector('.gHead'),'Space',()=>spaceHome())
+const goSpace=button(dialog.querySelector('.gHead'),'Salvos para clientes',()=>spaceHome(),true)
 goSpace.id='goSpace'
 const spaceView=document.createElement('section')
 spaceView.id='spaceView';spaceView.hidden=true
@@ -301,7 +301,7 @@ function openFolder(p,start=0){
    try{await editFromGallery(p,p.id===project?.id?index:Math.min(p.index||0,p.items.length-1))}
    catch{bar.firstChild.textContent='Não foi possível abrir a pasta.'}finally{lock(false)}
   })
-  button(actions,'Selecionar para Space',()=>{picking=true;openFolder(p,start)},true).id='pickSpace'
+  button(actions,'Selecionar para cliente',()=>{picking=true;openFolder(p,start)},true).id='pickSpace'
  }else{
   button(actions,'Cancelar',()=>{destination='';picking=false;filesSelected.clear();openFolder(p,start)})
   button(actions,filesSelected.size===p.items.length?'Desmarcar todas':'Todas',()=>{
@@ -311,7 +311,7 @@ function openFolder(p,start=0){
   })
   const add=button(actions,'',()=>spaceCreate(p,Array.from(filesSelected).sort((a,b)=>a-b)),true)
   add.id='addSpace'
-  add.textContent='Adicionar ao Space ('+filesSelected.size+')';add.disabled=!filesSelected.size
+  add.textContent='Adicionar à galeria do cliente ('+filesSelected.size+')';add.disabled=!filesSelected.size
  }
  const jobs=[]
  for(let i=start;i<end;i++){
@@ -319,7 +319,7 @@ function openFolder(p,start=0){
    if(!picking)return showImage(p,i)
    if(filesSelected.has(i))filesSelected.delete(i);else filesSelected.add(i)
    b.setAttribute('aria-pressed',filesSelected.has(i))
-   $('addSpace').textContent='Adicionar ao Space ('+filesSelected.size+')';$('addSpace').disabled=!filesSelected.size
+   $('addSpace').textContent='Adicionar à galeria do cliente ('+filesSelected.size+')';$('addSpace').disabled=!filesSelected.size
    actions.children[2].textContent=filesSelected.size===p.items.length?'Desmarcar todas':'Todas'
   })
   if(picking)b.setAttribute('aria-pressed',filesSelected.has(i))
@@ -620,7 +620,7 @@ function choosePhotos(id=''){
  $('gSave').hidden=$('gNew').hidden=false
  heading.textContent='Galeria';trail('Editor');$('gSearch').value='';draw()
  if(all.length===1)openFolder(all[0])
- else if(all.length)msg.textContent='Escolha uma pasta e selecione as fotos para o Space.'
+ else if(all.length)msg.textContent='Escolha uma pasta e selecione as fotos para o cliente.'
 }
 async function spaceBack(){
  if(spaceMode!=='edit')returnToCenter()
@@ -635,8 +635,8 @@ async function spaceBack(){
  $('gSave').hidden=$('gNew').hidden=false;draw()
 }
 async function spaceHome(){
- spaceReset();spaceScreen('home','Space','Galeria')
- spaceView.innerHTML='<div class="spaceTop"><div><h2>Pastas de clientes</h2><p>Prévia para apresentação · salvas neste navegador</p></div><button class="on" id="newSpace">＋ Nova pasta</button></div><div id="spaces"></div>'
+ spaceReset();spaceScreen('home','Salvos para clientes','Galeria')
+ spaceView.innerHTML='<div class="spaceTop"><div><h2>Pastas de clientes</h2><p>Selecione fotos editadas da Galeria e crie um link de visualização.</p></div><button class="on" id="newSpace">＋ Selecionar fotos</button></div><div id="spaces"></div>'
  $('newSpace').onclick=()=>choosePhotos()
  const host=$('spaces')
  try{
@@ -647,13 +647,13 @@ async function spaceHome(){
    const card=button(host,'',()=>editSpace(f))
    card.innerHTML='<span></span><small></small>'
    card.firstChild.textContent=f.name
-   card.lastChild.textContent=f.proofs.length+' fotos · '+(f.mark?'Com marca-d’água':'Sem marca-d’água')
+   card.lastChild.textContent=f.proofs.length+' fotos · '+(f.link?.expires>Date.now()?'Link ativo · ':'')+(f.mark?'Com marca-d’água':'Sem marca-d’água')
   }
  }catch{host.textContent='Não foi possível acessar as pastas deste navegador.'}
 }
 async function proofBlob(p,i){
  const a=await fileAt(p,i),img=await decode(a.file)
- const c=framed(img,a,1600),pixelsIn=pixels(c)
+ const c=framed(img,a,1600),pixelsIn=pixels(c);img.close?.()
  const result=grade(pixelsIn,a.s,styles[a.s.preset],meter(pixelsIn.data))
  c.getContext('2d').putImageData(result,0,0)
  return jpegProof(c,.94)
@@ -663,7 +663,7 @@ function jpegProof(c,q){
 }
 async function spaceCreate(p,ids){
  if(!ids.length)return
- spaceScreen('create','Adicionar ao Space','Fotos')
+ spaceScreen('create','Adicionar à galeria do cliente','Fotos')
  spaceView.innerHTML='<form id="spaceCreate"><h2></h2><label>Destino<select id="spaceDest"><option value="">Criar nova pasta</option></select></label><label id="spaceNameLabel">Nome da pasta<input id="spaceName" maxlength="90" required></label><button class="on">Continuar</button><p role="status"></p></form>'
  const form=$('spaceCreate'),dest=$('spaceDest'),field=$('spaceName'),status=form.lastChild
  form.firstChild.textContent=ids.length+(ids.length===1?' foto selecionada':' fotos selecionadas')
@@ -682,7 +682,7 @@ async function spaceCreate(p,ids){
   if(!dest.value&&list.some(f=>norm(f.name)===norm(field.value))){status.textContent='Esse nome já existe. Escolha a pasta no campo Destino ou use outro nome.';return}
   lock(true)
   try{
-   const f=dest.value?await spaceData('get',dest.value):{id:crypto.randomUUID(),name:field.value.trim(),proofs:[],mark:false,count:1,size:55,opacity:42,position:'center'}
+   const f=dest.value?await spaceData('get',dest.value):{id:crypto.randomUUID(),name:field.value.trim(),proofs:[],mark:true,count:1,size:95,opacity:45,position:'center'}
    for(let j=0;j<ids.length;j++){
     status.textContent='Preparando '+(j+1)+' de '+ids.length
     const i=ids[j],key=p.id+'/'+p.items[i].key+'/'+i
@@ -702,7 +702,13 @@ function markedProof(source,f,logo){
  const w=c.width=source.width,h=c.height=source.height,g=c.getContext('2d')
  g.drawImage(source,0,0)
  if(!f.mark)return c
- if(!logo)throw Error('Selecione um logo antes de gerar a apresentação.')
+ if(!logo){
+  logo=document.createElement('canvas');logo.width=1000;logo.height=240
+  const ctx=logo.getContext('2d')
+  ctx.font='600 164px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.fillStyle='white';ctx.shadowColor='#000';ctx.shadowBlur=14
+  ctx.fillText(f.text?.trim()||'PRÉVIA',500,120,940)
+ }
  const n=f.count,ratio=logo.width/logo.height
  // Fit exactly n marks into rows, centering the incomplete final row.
  const cols=Math.min(n,Math.max(1,Math.round(Math.sqrt(n*w/h/Math.max(.35,Math.min(3,ratio))))))
@@ -750,20 +756,83 @@ async function loadProof(i){
  if(token!==proofRequest){next.close?.();return}
  proofBitmap?.close?.();proofBitmap=next;proofIndex=i;showProof()
 }
+async function clientRequest(data){
+ const r=await fetch('/api/provas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(!r.ok)throw Error(r.status===429?'Limite de publicações atingido. Tente mais tarde.':'Falha ao acessar as prévias. Tente novamente.')
+ return r.json()
+}
+function setupLinks(f,status){
+ const create=$('publishProof'),copy=$('copyProof'),remove=$('removeProof'),url=$('linkProof'),hint=$('linkHint')
+ function refresh(){
+  const active=f.link?.expires>Date.now()
+  copy.hidden=remove.hidden=url.hidden=!active
+  create.hidden=!!active
+  url.value=active?location.origin+'/cliente.html#'+f.link.key:''
+  hint.textContent=active?'Válido até '+new Date(f.link.expires).toLocaleString('pt-BR')+'. Para publicar alterações, revogue e crie outro link.':'Qualquer pessoa com o link pode ver as prévias por 7 dias. Sem download dos originais. Prints e cópias da tela ainda são possíveis.'
+ }
+ copy.onclick=async()=>{
+  try{await navigator.clipboard.writeText(url.value);status.textContent='Link copiado.'}
+  catch{url.focus();url.select();status.textContent='Selecione Copiar no dispositivo.'}
+ }
+ async function revoke(){
+  if(!f.link)return
+  await clientRequest({op:'remove',owner:f.link.owner})
+  delete f.link;refresh();await saveSpace()
+ }
+ remove.onclick=async()=>{
+  if(!confirm('Revogar o acesso deste link agora?'))return
+  lock(true)
+  try{await revoke();status.textContent='Link revogado.'}catch(e){status.textContent=e.message}finally{lock(false)}
+ }
+ create.onclick=async()=>{
+  if(f.proofs.length>150){status.textContent='Separe as fotos em pastas de até 150 prévias por link.';return}
+  if(!f.mark&&!confirm('Publicar sem marca-d’água? As prévias poderão ser copiadas.'))return
+  lock(true)
+  let link
+  try{
+   if(!await saveSpace())return
+   status.textContent='Criando link…'
+   link=await clientRequest({op:'start',title:f.name,count:f.proofs.length})
+   for(const [index,item] of f.proofs.entries()){
+    status.textContent='Publicando '+(index+1)+' de '+f.proofs.length
+    const source=await decode(item.blob)
+    const c=markedProof(source,f,logoBitmap);source.close?.()
+    const out=document.createElement('canvas'),scale=Math.min(1,1280/Math.max(c.width,c.height))
+    out.width=Math.max(1,Math.round(c.width*scale));out.height=Math.max(1,Math.round(c.height*scale))
+    out.getContext('2d').drawImage(c,0,0,out.width,out.height)
+    const photo=out.toDataURL('image/jpeg',.8).split(',')[1]
+    await clientRequest({op:'put',owner:link.owner,index,photo})
+   }
+   f.link=link
+   if(!await saveSpace())throw Error('Falha ao salvar o link neste dispositivo.')
+   refresh();status.textContent='Link pronto para copiar.'
+  }catch(e){
+   if(link){delete f.link;await clientRequest({op:'remove',owner:link.owner}).catch(()=>{})}
+   status.textContent=e.message
+  }finally{lock(false)}
+ }
+ refresh()
+ return revoke
+}
 async function editSpace(f){
- spaceScreen('edit',f.name,'Space')
+ spaceScreen('edit',f.name,'Clientes')
  spaceDoc=f;proofIndex=0;dirty=false
  spaceView.innerHTML=`<div class="spaceTop"><h2>Prévia do cliente</h2><button id="proofMore">＋ Adicionar fotos</button></div>
  <div id="proofLayout"><div><div id="proofStage"></div><div class="proofNav"><button id="proofPrev" aria-label="Foto anterior">‹</button><span id="proofNumber"></span><button id="proofNext" aria-label="Próxima foto">›</button><button id="proofDrop">Remover da pasta</button></div></div>
  <section id="proofSettings"><label class="markSwitch"><input type="checkbox" id="proofMark"> Marca-d’água em todas as fotos</label>
- <label class="logoLabel">Escolher logo<input id="proofLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <div class="markModes"><button id="proofGiant">Gigante</button><button id="proofRepeat">Repetida</button></div>
+ <label>Texto da marca<input id="markText" maxlength="42" placeholder="PRÉVIA"></label>
+ <label class="logoLabel">Ou usar um logo<input id="proofLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
  <div id="proofSliders"></div>
  <label>Posição<select id="proofPosition"><option value="center">Centro</option><option value="tl">Superior esquerda</option><option value="tr">Superior direita</option><option value="bl">Inferior esquerda</option><option value="br">Inferior direita</option></select></label>
  <p>Com várias marcas, a posição vale dentro de cada célula. O tamanho é proporcional ao espaço disponível.</p>
  <button id="proofSave">Salvar ajustes</button>
- <button class="on" id="proofExport">Gerar arquivo para o cliente</button>
- <p>Somente prévias de até 1.600 px. O arquivo abre no navegador. Capturas de tela do aparelho ainda são possíveis.</p>
- <div id="proofStatus" role="status"></div><button id="proofDelete">Excluir pasta do Space</button></section></div>`
+ <button class="on" id="publishProof">Criar link para o cliente</button>
+ <input id="linkProof" readonly hidden aria-label="Link para o cliente">
+ <button class="on" id="copyProof" hidden>Copiar link</button><button id="removeProof" hidden>Revogar link</button>
+ <p id="linkHint"></p>
+ <button id="proofExport">Exportar prévias em HTML</button>
+ <div id="proofStatus" role="status"></div><button id="proofDelete">Excluir pasta de cliente</button></section></div>`
  const status=$('proofStatus'),mark=$('proofMark'),pos=$('proofPosition')
  const token=++proofRequest
  const logo=f.logo?await decode(f.logo):null
@@ -774,7 +843,7 @@ async function editSpace(f){
   dirty=true;status.textContent='Ajustes não salvos'
   $('proofSliders').inert=!f.mark;pos.disabled=!f.mark;showProof()
  }
- for(const [key,title,min,max] of [['count','Quantidade de logos',1,500],['size','Tamanho',5,100],['opacity','Opacidade',1,100]]){
+ for(const [key,title,min,max] of [['count','Quantidade de marcas',1,500],['size','Tamanho',5,100],['opacity','Opacidade',1,100]]){
   const label=document.createElement('label')
   label.innerHTML='<span>'+title+' <output></output></span><input type="range" aria-label="'+title+'">'
   const input=label.lastChild,out=label.querySelector('output')
@@ -785,7 +854,7 @@ async function editSpace(f){
  }
  $('proofSliders').inert=!f.mark;pos.disabled=!f.mark
  mark.onchange=()=>{
-  if(mark.checked&&!logoBitmap){mark.checked=false;status.textContent='Escolha o logo para ativar a marca.';$('proofLogo').click();return}
+  
   f.mark=mark.checked;changed()
  }
  pos.onchange=()=>{f.position=pos.value;changed()}
@@ -795,22 +864,34 @@ async function editSpace(f){
   try{
    const next=await decode(file)
    if(spaceDoc!==f){next.close?.();return}
-   logoBitmap?.close?.();logoBitmap=next;f.logo=file
+   logoBitmap?.close?.();logoBitmap=next;f.logo=file;f.text=$('markText').value=''
    f.mark=mark.checked=true;changed()
   }catch{status.textContent='Logo inválido. Use um arquivo PNG, JPEG ou WebP.'}
+ }
+ const revoke=setupLinks(f,status)
+ $('markText').value=f.text||''
+ $('markText').oninput=e=>{
+  f.text=e.target.value;delete f.logo;logoBitmap?.close?.();logoBitmap=null;$('proofLogo').value=''
+  f.mark=mark.checked=true;changed()
+ }
+ for(const [id,count] of [['proofGiant',1],['proofRepeat',12]])$(id).onclick=()=>{
+  f.mark=mark.checked=true;pos.value=f.position='center'
+  for(const [k,v] of Object.entries({size:95,count,opacity:count===1?45:35})){
+   const slider=$('proof_'+k);slider.value=v;slider.oninput()
+  }
  }
  $('proofSave').onclick=saveSpace
  $('proofPrev').onclick=()=>loadProof(proofIndex-1)
  $('proofNext').onclick=()=>loadProof(proofIndex+1)
  $('proofDrop').onclick=async()=>{
-  if(f.proofs.length<2||!confirm('Remover esta prévia do Space? A foto da Galeria será mantida.'))return
+  if(f.proofs.length<2||!confirm('Remover esta prévia da pasta? A foto da Galeria será mantida.'))return
   f.proofs.splice(proofIndex,1);dirty=true
   await loadProof(Math.min(proofIndex,f.proofs.length-1));await saveSpace()
  }
  $('proofMore').onclick=async()=>{if(await saveSpace())choosePhotos(f.id)}
  $('proofDelete').onclick=async()=>{
-  if(!confirm('Excluir a pasta “'+f.name+'” do Space? As fotos da Galeria serão mantidas.'))return
-  try{await spaceData('delete',f.id);spaceHome()}catch{status.textContent='Não foi possível excluir a pasta.'}
+  if(!confirm('Excluir a pasta “'+f.name+'” e revogar o link? As fotos da Galeria serão mantidas.'))return
+  lock(true);try{await revoke();await spaceData('delete',f.id);await spaceHome()}catch{status.textContent='Não foi possível excluir a pasta.'}finally{lock(false)}
  }
  $('proofExport').onclick=()=>clientFile(f,status)
  await loadProof(0)

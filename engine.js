@@ -56,7 +56,7 @@ function grade(pic,s,ref,ev){
  const table=new Float32Array(1024)
  for(let j=0;j<256;j++){
  let l=j/255,low=(1-l)**3,high=l**3
- let v=(j*gain-118)*cont+118+s.light*.82+s.shadow*low*1.25+s.high*high*1.25
+ let v=(j*gain-118)*cont+118+s.light*.82+s.shadow*low*1.25+s.high*high*1.25+((s.whites||0)*high*high+(s.blacks||0)*low*low)*.4
  if(k){
  let a=clamp(1-l*2),b=clamp(l*2-1),m=1-a-b
  let target=ref[0][0]*a+ref[1][0]*m+ref[2][0]*b
@@ -68,7 +68,7 @@ function grade(pic,s,ref,ev){
  let stride=w*4,sharp=s.sharp/70
  // Skip the identity transform. For constant saturation, avoid computing
  // per-pixel chroma bounds and vignette weights that have zero contribution.
- const tone=k||s.exposure||s.contrast||s.light||s.high||s.shadow||s.temp||s.tint||s.sat||s.vib||s.vignette
+ const tone=k||s.exposure||s.contrast||s.light||s.high||s.shadow||s.whites||s.blacks||s.temp||s.tint||s.sat||s.vib||s.vignette
  if(tone&&!s.vib&&!s.vignette&&(!k||(s.basePreset||s.preset)!=='1C')){
   const sat=(1+s.sat/100)*(1+k*color),warm=s.temp*.6,cool=s.temp*.62,pink=s.tint*.2,green=s.tint*.48
   for(let i=0;i<d.length;i+=4){
@@ -578,7 +578,7 @@ function readSky(m){
 }
 function skyGeometry(s){return JSON.stringify([s.crop||null,s.angle||0])}
 function applySky({data:d,width:w,height:h},m,mask=readSky(m),overlay=false){
- const {exposure=0,light=0,contrast=0,high=0,shadow=0,sat=0,temp=0,tint=0,vib=0}=m
+ const {exposure=0,light=0,contrast=0,high=0,shadow=0,whites=0,blacks=0,sat=0,temp=0,tint=0,vib=0}=m
  const gain=2**(exposure/50),slope=2**(contrast/100)
  for(let y=0;y<h;y++){
   const fy=clamp((y+.5)*m.h/h-.5,0,m.h-1),iy=Math.floor(fy),dy=fy-iy
@@ -588,7 +588,7 @@ function applySky({data:d,width:w,height:h},m,mask=readSky(m),overlay=false){
    const t=(mask[a+j]*(1-dx)+mask[a+k]*dx)*(1-dy)+(mask[b+j]*(1-dx)+mask[b+k]*dx)*dy
    if(!t)continue
    const i=(y*w+x)*4,r=d[i],g=d[i+1],blue=d[i+2],l=.25*r+.65*g+.1*blue
-   const v=(l*gain-118)*slope+118+light*.82+shadow*(1-l/255)**3*1.25+high*(l/255)**3*1.25
+   const v=(l*gain-118)*slope+118+light*.82+shadow*(1-l/255)**3*1.25+high*(l/255)**3*1.25+(whites*(l/255)**6+blacks*(1-l/255)**6)*.4
    const c=1+sat/100+vib/100*(1-(Math.max(r,g,blue)-Math.min(r,g,blue))/255)
    d[i]+=t*(v+(r-l)*c+temp*.6+tint*.2-r)
    d[i+1]+=t*(v+(g-l)*c-tint*.48-g)

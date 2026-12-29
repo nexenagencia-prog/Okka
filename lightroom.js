@@ -79,7 +79,7 @@ function parseLook(xml,fileName){
   if(!v?.trim()||!Number.isFinite(Number(v)))return 0
   count++;return clamp(Number(v)*scale,min,max)
  }
- for(const [k,tag,scale] of [['exposure','Exposure2012',50],['contrast','Contrast2012',.55],['high','Highlights2012',.65],['shadow','Shadows2012',.65],['sat','Saturation',1],['vib','Vibrance',1],['temp','IncrementalTemperature',1],['tint','IncrementalTint',1],['sharp','Sharpness',.5],['vignette','PostCropVignetteAmount',-.7]]){
+ for(const [k,tag,scale] of [['exposure','Exposure2012',50],['contrast','Contrast2012',.55],['high','Highlights2012',.65],['shadow','Shadows2012',.65],['whites','Whites2012',1],['blacks','Blacks2012',1],['sat','Saturation',1],['vib','Vibrance',1],['temp','IncrementalTemperature',1],['tint','IncrementalTint',1],['sharp','Sharpness',.5],['vignette','PostCropVignetteAmount',-.7]]){
   look[k]=number(tag,scale,k==='sharp'||k==='vignette'?0:-100)
  }
  if(read('Temperature')&&Number(read('Temperature'))>1000)look.temp=number('Temperature',1,2000,12000)/45-5500/45
