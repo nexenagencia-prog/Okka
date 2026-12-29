@@ -185,9 +185,9 @@ aside #tiles .tile :is(img,canvas){object-fit:contain;object-position:center;tra
 :root{
  --chrome:color-mix(in srgb,var(--paper) 96%,var(--ink));
  --edge:color-mix(in srgb,var(--paper) 89%,var(--ink));
- --active:#ff963f;--rail:52px
+ --active:var(--ink);--rail:52px
 }
-.lightUI{--active:#a24300}
+.lightUI{--active:var(--ink)}
 body #bar{max-width:none;background:var(--chrome);border-bottom:1px solid var(--edge)}
 body #bar :is(#projects,#bgToggle,#importTop){background:transparent;border-radius:6px}
 body #bar :is(#projects,#bgToggle,#importTop):hover{background:var(--key)}
@@ -199,7 +199,7 @@ main:not(.wide,.focused){
 main:not(.wide,.focused) :is(nav,aside,#panel){background:var(--chrome)}
 main:not(.wide,.focused,.touchStudio) nav #tools{box-shadow:none;background:none;padding:0;gap:5px}
 main nav #tools button.on{background:var(--ink);color:var(--paper)}
-main #panel #save{background:#ff943c;color:#201203;font-weight:600}
+main #panel #save{background:var(--ink);color:var(--paper);font-weight:600}
 main #panel #edit #tabs button.on,main #paneSwitch button[aria-pressed=true]{
  background:var(--key);box-shadow:none;color:var(--active);font-weight:550
 }
@@ -357,3 +357,142 @@ main:not(.wide):not(.focused) aside #collection{min-width:0;width:auto}
 @media(max-width:820px){
  main:not(.wide):not(.focused) aside{grid-template:36px 70px/minmax(0,1fr) 18%;gap:6px}
 }
+
+/* Editing tools occupy the existing inspector column. */
+:root,.lightUI{--accent:var(--ink);--active:var(--ink)}
+main #panel #save{background:var(--ink);color:var(--paper)}
+main aside #tiles .tile[aria-current=true]::after{border-width:2px}
+main #tools button[data-tool=photo].on{background:transparent;color:var(--muted)}
+main:not(.sideMask):not(:has(.sideRetouch[open],.sideLab[open])) #tools button[data-tool=photo],
+main.sideMask #tools button[data-tool=mask],main:has(.sideRetouch[open]) #tools button[data-tool=skin]{
+ background:var(--ink);color:var(--paper)
+}
+#looks button.on,#rt .proChoices button[aria-pressed=true]{background:#38383b;border-color:#aaa;color:#fff}
+#rt .proChoices button{background:#252527;color:white}
+#modal #exportProgress,#modal #logoEnabled{accent-color:#ddd}
+#modal :is(#saveError,#exportError,#warning,#profileError,#lrStatus){color:#eee}
+main.sideMask #panel,main:has(>.sideLab[open],>.sideRetouch[open]) #panel,
+main:has(>.sideRetouch[open],>.sideLab[open][data-tool="Céu"]) #mat{display:none!important}
+main.sideMask #dock,main #modal.sideLab[open],main #rt.sideRetouch[open]{
+ position:static;inset:auto;margin:0;max-width:none;max-height:none;width:100%;height:100%;
+ min-height:0;min-width:0;padding:0;background:var(--chrome);color:var(--ink);
+ border:0;border-right:1px solid var(--edge);border-radius:0;box-shadow:none;
+ grid-column:2;grid-row:1;overflow:auto;scrollbar-width:thin
+}
+main.sideMask #dock #modes{display:none}
+main.sideMask #dock #options{
+ display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;
+ justify-content:start;gap:12px;padding:0 12px 14px
+}
+main.sideMask #dock #options .toolHead{min-height:46px;justify-content:start;border-bottom:1px solid var(--edge)}
+main.sideMask #dock #options .toolHead button{padding:0;background:transparent}
+main.sideMask #dock #options :is(select,label,p,button){
+ flex:none;max-width:100%;min-width:0;margin:0;font-size:13px
+}
+main.sideMask #dock #options select,main.sideMask #dock #options button,
+#modal.sideLab .lab :is(button,input[type=text],select){
+ border:1px solid var(--edge);color:var(--ink);background:var(--key);
+ border-radius:7px;padding:10px;width:100%;min-width:0;white-space:normal
+}
+main.sideMask #dock #options :is(button.on,button[aria-pressed=true]),#modal.sideLab .lab button.on{
+ background:var(--ink);color:var(--paper)
+}
+main.sideMask #dock #options p{line-height:1.45;color:var(--muted);text-align:left}
+main.sideMask #dock #options label{display:grid;gap:6px;padding-block:6px}
+main.sideMask #dock #options #skinPanel button{padding:6px 2px;flex:1}
+main.sideMask #dock #options input[type=range]{width:100%}
+main.sideMask #dock #options .toolHead button{width:32px;border:0}
+main #modal.sideLab[open]{display:flex;flex-direction:column}
+main #modal.sideLab>.row:first-child{
+ position:static;background:var(--chrome);border-bottom:1px solid var(--edge);padding:5px 10px;flex:none
+}
+main #modal.sideLab h2{font-size:16px;letter-spacing:-.02em}
+main #modal.sideLab article{margin:0;padding:12px;display:block;min-height:0;overflow:auto;scrollbar-width:thin}
+main #modal.sideLab .lab{grid-template-columns:minmax(0,1fr);gap:9px;padding:0}
+main #modal.sideLab .lab :is(p,small,summary){line-height:1.5;color:var(--muted);font-size:12px}
+main #modal.sideLab .lab input[type=text]{font-size:13px}
+main #modal.sideLab .lab :is(button,select){font-size:13px}
+main #modal.sideLab .lab canvas{max-width:100%;object-fit:contain}
+main #modal.sideLab[open][data-tool="Céu"],main #rt.sideRetouch[open]{grid-column:2/4}
+main #modal.sideLab[open][data-tool="Céu"] article{flex:1;padding:0}
+main #modal.sideLab #skyLab{
+ height:100%;grid-template-columns:clamp(264px,22vw,328px) minmax(0,1fr);
+ grid-template-rows:minmax(0,1fr) auto;gap:0
+}
+main #modal.sideLab .skyStage{grid-area:1/2/3/3;border-radius:0}
+main #modal.sideLab .skyControls{padding:10px}
+main #modal.sideLab .skyEnd{grid-area:2/1;padding:8px;gap:4px}
+main #modal.sideLab #skyLab button{font-size:12px;white-space:normal}
+main #rt.sideRetouch[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:#19191b;color:#eee}
+main #rt.sideRetouch .body{grid-template:100%/clamp(264px,22vw,328px) minmax(0,1fr)}
+main #rt.sideRetouch .settings{grid-area:1/1;padding:10px;min-width:0;min-height:0}
+main #rt.sideRetouch .work{grid-area:1/2}
+main #rt.sideRetouch header,main #rt.sideRetouch footer{order:0;padding:6px 10px;gap:5px}
+main #rt.sideRetouch .settings button{padding:6px 3px;font-size:11.5px;white-space:normal}
+main #rt.sideRetouch .type button{padding-left:6px;font-size:12px}
+main #rt.sideRetouch .settings :is(.inspect,.rtbar){display:grid;grid-template-columns:1fr 1fr;gap:4px}
+main #rt.sideRetouch .inspect button:last-child{grid-column:1/-1}
+main #rt.sideRetouch header button{padding:4px 7px}
+main #rt.sideRetouch footer button{padding:6px 9px}
+main #rt.sideRetouch .settings label input{min-width:0}
+main #rt.sideRetouch .settings label{grid-template-columns:minmax(0,1fr) auto}
+
+/* Collection search shares the thumbnail strip and the current selection. */
+main aside #tiles .tile[hidden]{display:none}
+main aside #collectionTools{padding:6px 9px;min-width:0;border-bottom:1px solid var(--edge);display:grid;gap:5px}
+#collectionTools :is(button,input){font-size:12px;color:var(--ink);background:var(--key);border:0;border-radius:6px;padding:7px;min-width:0}
+#collectionTools input{width:100%}
+#collectionTools #collectionTotal{font-size:11px;color:var(--muted)}
+#collectionTools strong{font-weight:500;font-size:14px}
+#collectionTools .row button{background:none;padding:3px}
+#collectionTools .row:first-child button{font-size:19px;width:28px;padding:0}
+main aside.browsing #collection{display:none}
+@media(min-width:821px){
+ main:not(.wide):not(.focused) aside.browsing{grid-template-rows:46px auto minmax(0,1fr)}
+ main aside.browsing #tiles{grid-auto-rows:clamp(120px,16dvh,184px)}
+}
+@media(max-width:820px){
+ main:not(.wide):not(.focused) aside.browsing{grid-template:34px auto 70px/minmax(0,1fr)}
+ main aside.browsing #collectionTools{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:0 0 6px}
+ main aside.browsing #collectionTools .row:first-child{grid-column:1/-1}
+ main.sideMask #dock,main #modal.sideLab[open],main #rt.sideRetouch[open]{height:auto;max-height:none;order:1}
+ main.sideMask #dock #options{gap:8px}
+ main #rt.sideRetouch[open],main #modal.sideLab[open][data-tool="Céu"]{height:85dvh;order:-2;flex:none}
+ main #rt.sideRetouch .body{grid-template:minmax(0,1fr) 40%/minmax(0,1fr)}
+ main #rt.sideRetouch .work{grid-area:1/1}
+ main #rt.sideRetouch .settings{grid-area:2/1}
+ main #rt.sideRetouch footer button,main #rt.sideRetouch header button{padding:4px;font-size:11px}
+ main #rt.sideRetouch footer button{flex:1;white-space:normal}
+ main #modal.sideLab #skyLab{grid-template:48% minmax(0,1fr) auto/minmax(0,1fr)}
+ main #modal.sideLab .skyStage{grid-area:1/1}
+ main #modal.sideLab .skyEnd{grid-area:3/1}
+}
+main.sideMask:has(>.sideLab[open]) #dock{display:none}
+main #modal.sideLab[open][data-tool="Céu"]{width:100%;padding:0;max-height:100%;overflow:hidden}
+main #modal.sideLab[open][data-tool="Céu"]>.row:first-child{padding:5px 10px}
+main #rt.sideRetouch .type{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:175px}
+main #rt.sideRetouch .type button{margin:0;min-width:0;white-space:normal}
+main #rt.sideRetouch .type button[aria-pressed=true]{background:#424244}
+main #rt.sideRetouch .type button[aria-pressed=true]::before{display:none}
+main #rt.sideRetouch .work small{border-radius:0;bottom:0;width:100%;text-align:center;background:#171719d9}
+main #rt.sideRetouch .settings .rtbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+main #rt.sideRetouch .settings .inspect{grid-template-columns:repeat(3,minmax(0,1fr))}
+main #rt.sideRetouch .inspect button:last-child{grid-column:auto}
+@media(max-width:820px){
+ main.sideMask:not(:has(.sideLab[open])) #mat #stage:not(.full){height:45dvh;min-height:215px}
+ main.sideMask #dock{max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+ main.sideMask #dock #options .toolHead{position:sticky;top:0;z-index:1;background:var(--chrome)}
+ main #rt.sideRetouch header strong{width:calc(100% - 144px);font-size:15px}
+ main #rt.sideRetouch header button{min-width:32px}
+ main #rt.sideRetouch .settings .type{max-height:132px}
+}
+#panel #lightTools :is(#auto,#glare)[aria-checked=true] i{background:#85858b}
+#panel #lightTools :is(#auto,#glare)[aria-checked=true] i:after{background:white}
+#modal .grid .on{outline-color:#eee}
+#gallery[open]{--c0:#b9b9bf}
+#gallery .gCard:is([data-color="1"],[data-color="2"],[data-color="3"],[data-color="4"],[data-color="5"],[data-color="7"]){
+ --a:#242529;--b:#54565e;--c:#bfc1c8;--d:#797b84
+}
+#modal #exportProgress i{background:linear-gradient(90deg,#39393b00,#717174 31%,#a1a1a6 73%,#ccc);box-shadow:inset -2px 0 #eee}
+main #modal.sideLab[open]:has(#skyLab){width:100%;max-width:100%;padding:0;overflow:hidden;max-height:100%}
+main #modal.sideLab:has(#skyLab)>.row:first-child{padding:5px 10px}

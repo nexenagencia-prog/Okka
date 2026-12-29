@@ -15,6 +15,20 @@ function reframe(){
  ev=meter(pic.data);edited=null
 }
 function focusMode(on,next='tone'){
+ const local=on&&['grad','skin','heal'].includes(next)&&!main.matches('.wide,.focused,.touchStudio')&&!stage.matches('.full')
+ if(local||main.classList.contains('sideMask')){
+  toggleSplit(false);stage.classList.remove('zoomed')
+  main.classList.remove('leftOff');togglePanels()
+  main.classList.toggle('sideMask',local)
+  $('dock').hidden=!local
+  mode=next;gesture=guideLine=spotHover=pendingOwner=null;before=eraser=false
+  if(local){
+   options();$('dock').scrollTop=0
+   if(!desktop.matches)stage.scrollIntoView({block:'start'})
+  }
+  drawGuides();paint()
+  if(local||!on)return
+ }
  toggleSplit(false)
  main.classList.remove("leftOff","rightOff");togglePanels()
  stage.classList.remove('zoomed')
@@ -38,6 +52,7 @@ for(const key of ['grad','angle','tone'])$(key+'Tool').onclick=()=>{
  refreshFocus();paint()
 }
 function refreshFocus(){
+ if(main.classList.contains("sideMask")){options();return}
  if(!focusing())return
  options()
  const rail=$('looks'),scroll=rail.scrollTop,version=++railVersion
@@ -68,6 +83,13 @@ function refreshFocus(){
 function options(){
  for(const key of ['grad','angle','tone'])$(key+'Tool').classList.toggle('on',mode===key)
  const el=$('options');el.replaceChildren()
+ if(main.classList.contains('sideMask')){
+  const head=document.createElement('div');head.className='row toolHead'
+  makeReturn(head,()=>focusMode(false))
+  const name=document.createElement('strong')
+  name.textContent=({grad:'Máscaras',skin:'Pele',heal:'Remover manchas'})[mode]
+  head.append(name);el.append(head)
+ }
  if(!pic){
   button(el,'Voltar aos ajustes',()=>focusMode(false),true)
   return
@@ -186,7 +208,7 @@ function drawGuides(){
  const [iw,ih]=dimensions()
  viewport.style.setProperty('--clipX',Math.max(0,(viewport.clientWidth-iw)/2)+'px')
  viewport.style.setProperty('--clipY',Math.max(0,(viewport.clientHeight-ih)/2)+'px')
- const active=focusing()&&mode!=='tone'&&mode!=='skin'&&!!pic
+ const active=(focusing()||main.classList.contains('sideMask'))&&mode!=='tone'&&mode!=='skin'&&!!pic
  stage.classList.toggle('drawing',active)
  guides.style.display=active?'block':'none'
  if(!active)return

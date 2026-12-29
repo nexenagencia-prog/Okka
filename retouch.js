@@ -3,7 +3,9 @@ function openRetouch(){
  const photo=current,dialog=document.createElement('dialog')
  dialog.id='rt';dialog.setAttribute('aria-label','Retouch Pro')
  dialog.innerHTML='<header><button data-id="return" class="returnArrow" aria-label="Voltar ao editor"></button><strong>Retouch Pro</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="split" aria-label="Antes e depois com divisória">Antes / Depois</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="rtDivider" role="slider" tabindex="0" aria-label="Divisória antes e depois" aria-valuemin="0" aria-valuemax="100" hidden></div><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><div class="proTools"><button data-id="proLooks">Pro · Estilos</button><button data-id="upscale">Upscale 2×</button></div><div class="proChoices"><button data-id="glass">Glass Skin</button><button data-id="matte">Editorial Matte</button></div><small class="proStatus" role="status"></small><div class="beauty"><button data-id="crisp">Crisp &amp; Shine</button><button data-id="natural">Pele natural</button></div><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="tone">Ver tons</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="spotsPanel">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
- document.body.append(dialog)
+ const inline=!main.matches('.focused,.wide,.touchStudio,.leftOff')&&!stage.matches('.full')
+ if(inline){dialog.classList.add('sideRetouch');main.append(dialog)}
+ else document.body.append(dialog)
  const q=sel=>dialog.querySelector(sel),btn=id=>q('[data-id="'+id+'"]'),area=q('.work'),view=q('canvas'),ring=q('.ring'),g=view.getContext('2d')
  const base=grade(new ImageData(pic.data.slice(),pic.width,pic.height),{...photo.s,retouch:null},styles[photo.s.preset],ev)
  const w=view.width=base.width,h=view.height=base.height
@@ -231,6 +233,9 @@ function openRetouch(){
  
  const observer=new ResizeObserver(fit)
  dialog.onclose=()=>{observer.disconnect();cancelAnimationFrame(frame);dialog.remove()}
- dialog.showModal();observer.observe(area);fit();sync()
+ dialog.finishEditing=commit
+ if(inline){dialog.show();if(!desktop.matches)dialog.scrollIntoView({block:'start'})}
+ else dialog.showModal()
+ observer.observe(area);fit();sync()
 }
 function controlsAfterRetouch(){controls();refreshFocus()}

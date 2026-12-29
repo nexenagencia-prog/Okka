@@ -12,7 +12,22 @@ arrow:'M4 12h16m-6-6 6 6-6 6',photo:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3
 grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',rotate:'M20 8V3m0 5h-5M20 8a9 9 0 1 0 0 9M9 10h6v6H9z',star:'M12 2l3 7 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'}
 function button(parent,name,fn,on=false){let b=document.createElement('button');b.textContent=name;b.onclick=fn;if(on)b.className='on';parent.append(b);return b}
 function icons(){document.querySelectorAll('[data-i]').forEach(b=>{b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[b.dataset.i]+'"/></svg>');b.removeAttribute('data-i')})}
-function show(title,html=''){modal.querySelector('h2').textContent=title;article.innerHTML=html;modal.showModal()}
+function show(title,html=''){
+ const inline=['Estúdio','Luz, pele e máscaras','Céu'].includes(title)&&!main.matches('.wide,.focused,.touchStudio,.leftOff')&&!stage.matches('.full')
+ if(modal.open&&inline!==modal.classList.contains('sideLab'))modal.close()
+ modal.classList.toggle('sideLab',inline)
+ modal.dataset.tool=inline?title:''
+ if(inline){if(modal.parentElement!==main)main.append(modal)}
+ else if(modal.parentElement===main)document.body.append(modal)
+ modal.querySelector('h2').textContent=title;article.innerHTML=html
+ if(!modal.open){if(inline)modal.show();else modal.showModal()}
+ if(inline){modal.scrollTop=0;if(!desktop.matches)modal.scrollIntoView({block:'nearest'})}
+}
+modal.addEventListener('close',()=>{
+ if(!modal.open&&modal.classList.contains('sideLab')){
+  modal.classList.remove('sideLab');document.body.append(modal)
+ }
+})
 let timer
 function notify(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').style.display='block';timer=setTimeout(()=>$('toast').style.display='none',3300)}
 const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração'},Detalhe:{texture:'Textura',clarity:'Clareza',haze:'Desembaçar',sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
@@ -246,6 +261,8 @@ for(let event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEv
 window.addEventListener('blur',cancelPhotoDrag)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelPhotoDrag()})
 async function openPhoto(n,prepared=null){
+ if($('rt')?.open&&$('rt').classList.contains('sideRetouch'))$('rt').finishEditing()
+ if(modal.open&&modal.classList.contains('sideLab'))modal.close()
  cancelPhotoDrag()
  toggleSplit(false);edited=null;gesture=guideLine=null
  index=n;current=photos[n];scheduleSave();let p=current,id=++seq;pic=null;before=false
@@ -450,17 +467,52 @@ function gallery(){
   icons()
  }
  sideSelected?.removeAttribute('aria-current')
+ filterCollection()
  sideSelected=sideList.children[index]
  sideSelected.setAttribute('aria-current','true')
  slideToTile()
  document.querySelectorAll('#stack img').forEach((im,j)=>thumb(photos[(j+[3,1,4][j])%photos.length],im))
 }
+// Search the existing photo strip so selection, live edits and order stay in sync.
+function filterCollection(){
+ const field=$('collectionSearch')
+ if(!field)return
+ const query=field.value.trim().toLocaleLowerCase('pt-BR')
+ let count=0
+ for(const tile of sideList.children){
+  if(!tile.photo)continue
+  tile.hidden=!tile.photo.name.toLocaleLowerCase('pt-BR').includes(query)
+  if(!tile.hidden)count++
+ }
+ $('collectionTotal').textContent=query?count+' de '+photos.length:photos.length+' fotos'
+}
+function closeCollection(){
+ const tools=$('collectionTools')
+ if(!tools)return
+ tools.controller.abort();tools.remove();rightPane.classList.remove('browsing')
+ $('collection').setAttribute('aria-expanded','false')
+ for(const tile of sideList.children)tile.hidden=false
+ requestAnimationFrame(slideToTile)
+}
 function collection(){
- let start=Math.floor(index/24)*24
- show('Coleção','<div class="row"><button id="back">‹</button><span id="range"></span><button id="next">›</button></div><div class="grid" id="grid"></div><input id="find" placeholder="Buscar por nome"><button id="more">Importar fotos</button>')
- let list=photos.map((p,i)=>i)
- function page(){$('grid').replaceChildren();$('grid').scrollTop=0;list.slice(start,start+24).forEach(n=>tile($('grid'),n));$('range').textContent=(list.length?start+1:0)+' – '+Math.min(start+24,list.length)+' de '+list.length}
- $('back').onclick=()=>{start=Math.max(0,start-24);page()};$('next').onclick=()=>{if(start+24<list.length)start+=24;page()};$('find').oninput=e=>{list=photos.map((p,i)=>i).filter(i=>photos[i].name.toLowerCase().includes(e.target.value.toLowerCase()));start=0;page()};$('more').onclick=()=>{modal.close();importFiles()};page()
+ if($('collectionTools'))return closeCollection()
+ main.classList.remove('rightOff');togglePanels();switchPane(false)
+ const tools=document.createElement('div')
+ tools.id='collectionTools'
+ tools.innerHTML='<div class="row"><strong>Coleção</strong><button aria-label="Fechar coleção">×</button></div><input type="search" id="collectionSearch" aria-label="Buscar por nome" placeholder="Buscar por nome"><div class="row"><span id="collectionTotal" role="status"></span><button id="collectionImport">＋ Importar</button></div>'
+ rightPane.insertBefore(tools,sideList)
+ rightPane.classList.add('browsing')
+ $('collection').setAttribute('aria-expanded','true')
+ tools.querySelector('button').onclick=closeCollection
+ $('collectionImport').onclick=importFiles
+ $('collectionSearch').oninput=()=>{filterCollection();sideList.scrollTo(0,0)}
+ tools.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();closeCollection()}}
+ tools.controller=new AbortController()
+ showPhotos.addEventListener('click',closeCollection,{once:true,signal:tools.controller.signal})
+ showLooks.addEventListener('click',closeCollection,{once:true,signal:tools.controller.signal})
+ filterCollection()
+ if(desktop.matches)$('collectionSearch').focus({preventScroll:true})
+ else tools.scrollIntoView({block:'nearest'})
 }
 function customNames(){return Object.keys(styles).filter(n=>!recipes.has(n)&&!cinemaInfo.has(n)&&!['1B','1C'].includes(n))}
 function chooseReference(){
@@ -727,7 +779,7 @@ function rotate(turns=1){
  openPhoto(index)
 }
 for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Retouch Pro · Tratamento de pele',()=>openRetouch()],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
- let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.title=t;b.setAttribute('aria-label',t)}
+ let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.dataset.tool=i;b.title=t;b.setAttribute('aria-label',t)}
 $('glare').onclick=()=>{
  if(current.s.glare)delete current.s.glare
  else current.s.glare=true
@@ -769,7 +821,9 @@ $('expand').onclick=()=>stage.classList.toggle('full')
 $('rotatePhoto').onclick=rotate
 $('zoom').onclick=()=>{if(split)toggleSplit(false);if(stage.classList.toggle('zoomed')){let v=$('viewport');v.scrollTo(v.clientWidth/2,v.clientHeight/2)}}
 $('help').onclick=help;$('add').onclick=importFiles;$('close').onclick=()=>modal.close();$('choose').onclick=presets;$('collection').onclick=collection;$('save').onclick=exportMenu
-window.onkeydown=e=>{if(modal.open||$('rt'))return
+window.onkeydown=e=>{
+ if(e.key==='Escape'&&modal.open&&modal.classList.contains('sideLab')){modal.close();return}
+ if(modal.open||$('rt'))return
  if(e.target.matches('input,select')&&e.key!=='Escape')return
  if(e.key==='Escape'){if(split){toggleSplit(false);return}if(stage.matches('.full,.zoomed'))stage.classList.remove('full','zoomed');else if(main.classList.contains('wide'))wideEdit(false);else focusMode(false)};if(['ArrowLeft','ArrowRight'].includes(e.key))openPhoto((index+(e.key==='ArrowLeft'?-1:1)+photos.length)%photos.length)}
 icons()
@@ -1057,3 +1111,16 @@ function openSky(){
  $('skyApply').onclick=()=>finish(false)
  paintSky()
 }
+
+// Keep left-hand tools mutually exclusive while the photo strip stays available.
+document.addEventListener('click',e=>{
+ const target=e.target.closest('button')
+ if(!target||target.closest('#rt,#modal'))return
+ if(target.closest('#tools')&&target.dataset.tool!=='grid'){
+  if(target.dataset.tool==='skin'&&$('rt')?.open){e.stopPropagation();$('rt').finishEditing();return}
+  if(main.classList.contains('sideMask'))focusMode(false)
+  if($('rt')?.open)$('rt').finishEditing()
+ }
+ if(modal.open&&modal.classList.contains('sideLab')&&target.closest('#tools,#bar,#mat,#panel'))modal.close()
+ if(main.classList.contains('sideMask')&&target.matches('#wideBtn,#left,#expand,#focusBtn'))focusMode(false)
+},true)
