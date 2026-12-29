@@ -362,8 +362,8 @@ main:not(.wide):not(.focused) aside #collection{min-width:0;width:auto}
 :root,.lightUI{--accent:var(--ink);--active:var(--ink)}
 main #panel #save{background:var(--ink);color:var(--paper)}
 main aside #tiles .tile[aria-current=true]::after{border-width:2px}
-main #tools button[data-tool=photo].on{background:transparent;color:var(--muted)}
-main:not(.sideMask):not(:has(.sideRetouch[open],.sideLab[open])) #tools button[data-tool=photo],
+main #tools button.panelMode.on{background:transparent;color:var(--muted)}
+main:not(.sideMask):not(:has(.sideRetouch[open],.sideLab[open])) #tools button.panelMode[aria-pressed=true],
 main.sideMask #tools button[data-tool=mask],main:has(.sideRetouch[open]) #tools button[data-tool=skin]{
  background:var(--ink);color:var(--paper)
 }
@@ -582,4 +582,24 @@ main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #overlay #photoBottom
 @media(max-height:470px){
  main.touchStudio:not(.phoneStudio):is(.wide,:has(#stage.full)) #panel #edit{max-height:none}
  #touchTools.enabled.attached:not(.phone){gap:2px;padding-block:3px}
+}
+
+/* Keep the two inspector modes independent of the photo browser. */
+main:not(.touchStudio) #panel #edit:not(:has(.presets.expanded)) :is(.presets,#presetActions),
+main:not(.touchStudio) #panel #edit:has(.presets.expanded) :is(#tabs,#sliders,#lightTools,#suite>div,#hist,#choose){display:none}
+main:not(.touchStudio) #panel #edit:has(.presets.expanded) #suite{flex:none}
+main:not(.touchStudio) #panel #edit .presets.expanded{order:0}
+main:not(.touchStudio) #panel #edit .presets.expanded #quick{max-height:clamp(140px,calc(100dvh - 455px),66dvh);overflow:auto;scrollbar-width:thin}
+main:not(.wide) #switchEditor,main.touchStudio #switchEditor{display:none}
+main.wide #switchEditor{background:var(--key);padding:7px 10px;border-radius:6px;font-size:12px}
+main:not(.focused,.wide,.touchStudio) nav #tools button.panelMode{
+ display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:0;
+ width:44px;min-width:40px;height:46px;border-radius:8px
+}
+main #tools .panelMode span{font-size:10px;letter-spacing:0}
+main #tools .panelMode svg{width:20px;height:20px}
+@media(max-width:820px){
+ main:not(.wide,.focused,.touchStudio):has(.presets.expanded) #panel #edit{order:0}
+ main:not(.wide,.focused,.touchStudio) #panel #edit .presets.expanded #quick{max-height:40dvh}
+ main:not(.wide,.focused,.touchStudio) nav #tools button.panelMode{height:42px}
 }

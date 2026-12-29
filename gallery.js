@@ -24,17 +24,12 @@ chooser.id='chooseGallery'
 chooser.setAttribute('aria-haspopup','dialog')
 chooser.innerHTML='<span>Escolher galeria</span><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>'
 chooser.firstChild.after($('folderName'))
-let anchor=chooser
 $('projects').onclick=()=>{quick.close();openGallery(false)}
-const settings=button(paneSwitch,'',openQuick)
-settings.id='projectSettings';settings.title='Configurações de pastas'
-settings.setAttribute('aria-label',settings.title);settings.setAttribute('aria-haspopup','dialog')
-settings.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 2h4l.7 2.6 2.2 1.3 2.6-.7 2 3.5-1.9 1.9v2.8l1.9 1.9-2 3.5-2.6-.7-2.2 1.3L14 22h-4l-.7-2.6-2.2-1.3-2.6.7-2-3.5 1.9-1.9v-2.8L2.5 8.7l2-3.5 2.6.7 2.2-1.3Z"/><circle cx="12" cy="12" r="3.4"/></svg>'
 const search=quick.querySelector('input'),rows=quick.querySelector('section')
 let projectsList=[],validatedOnly=false
 function positionQuick(){
  if(!quick.open)return
- const r=anchor.getBoundingClientRect()
+ const r=chooser.getBoundingClientRect()
  quick.style.left=Math.max(8,Math.min(innerWidth-quick.offsetWidth-8,r.right-quick.offsetWidth))+'px'
  quick.style.top=Math.max(8,r.bottom+6+quick.offsetHeight<=innerHeight-8?r.bottom+6:r.top-6-quick.offsetHeight)+'px'
 }
@@ -45,7 +40,7 @@ quick.onclick=e=>{if(e.target===quick){
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)quick.close()
 }}
 quick.onkeydown=e=>e.stopPropagation()
-quick.onclose=()=>anchor.setAttribute('aria-expanded','false')
+quick.onclose=()=>chooser.setAttribute('aria-expanded','false')
 quick.oncancel=e=>{if(quick.inert)e.preventDefault()}
 function isValidated(p){try{return localStorage.getItem('neo1.validated.'+p.id)==='1'}catch{return false}}
 function drawQuick(){
@@ -58,6 +53,7 @@ function drawQuick(){
   const row=document.createElement('div')
   rows.append(row)
   const open=button(row,'',()=>changeProject(p))
+  row.onclick=e=>{if(e.target===row)open.click()}
   open.innerHTML='<span></span><small></small>'
   open.firstChild.textContent=p.name;open.title=p.name
   open.lastChild.textContent=p.items.length+(p.items.length===1?' foto':' fotos')+(project?.id===p.id?' · Atual':'')
@@ -78,22 +74,27 @@ function drawQuick(){
 search.oninput=drawQuick
 $('validated').onclick=()=>{validatedOnly=!validatedOnly;search.value='';drawQuick()}
 $('newProject').onclick=()=>{quick.close();closeCollection();switchPane(false);importFiles()}
-async function openQuick(e){
+async function openQuick(){
  if(quick.open||quick.inert)return
  if($('rt')?.open&&$('rt').classList.contains('sideRetouch'))$('rt').finishEditing()
- anchor=e.currentTarget
  validatedOnly=false;search.value='';projectsList=[]
- rows.textContent='Carregando…';quick.showModal();anchor.setAttribute('aria-expanded','true');positionQuick()
+ rows.textContent='Carregando…';quick.showModal();chooser.setAttribute('aria-expanded','true');positionQuick()
  try{
   projectsList=(await read('projects')).sort((a,b)=>b.updated-a.updated)
   drawQuick()
  }catch{rows.textContent='Não foi possível carregar as pastas.'}
 }
 async function changeProject(p){
+ if(quick.inert)return
  quick.inert=true
  try{
   if(project?.id!==p.id){
-   if(!project&&photos.some(a=>snap(a)!==snap(item(a.file,a.name)))&&!confirm('Há ajustes sem salvar. Trocar de pasta e perder esses ajustes?'))return
+   if(!project&&photos.some(a=>snap(a)!==snap(item(a.file,a.name)))){
+    let name='Rascunho',i=1
+    while(projectsList.some(f=>norm(f.name)===norm(name)))name='Rascunho '+(++i)
+    await storeCopy(name,photos,index)
+    notify('Edição salva na Galeria · '+name)
+   }
    if(await flush()===false)throw Error()
    const fresh=await read('projects',p.id),list=await loadFolderFiles(fresh)
    if(!list.length)throw Error()
@@ -180,6 +181,10 @@ async function perform(fn){
 async function saveFolder(name,list,n){
  if(!db)throw Error()
  if(all.some(p=>norm(p.name)===norm(name)))throw Error('duplicate')
+ const saved=await storeCopy(name,list,n)
+ all.unshift(saved);$('gForm').hidden=true;summary();draw();openFolder(saved)
+}
+async function storeCopy(name,list,n){
  const p={id:crypto.randomUUID(),name},copies=[],fresh=[]
  for(const a of list){
   let {file,key}=a
@@ -190,9 +195,9 @@ async function saveFolder(name,list,n){
   const copy={...a,file,key:key||crypto.randomUUID(),s:structuredClone(a.s)}
   copies.push(copy);if(!key)fresh.push(copy)
  }
- await write(snapshot(p,copies,n),fresh)
  const saved=snapshot(p,copies,n)
- all.unshift(saved);$('gForm').hidden=true;summary();draw();openFolder(saved)
+ await write(saved,fresh)
+ return saved
 }
 const album=document.createElement('div')
 album.id='album';album.hidden=true;dialog.querySelector('.gInside').after(album)

@@ -296,8 +296,7 @@ main nav #tools{min-height:0;overflow:auto;scrollbar-width:none}
 
 #gallery #gFolders + .gSummary{margin-top:28px;border-top:1px solid #ffffff14;padding-top:20px}
 body #bar #spaceBtn{background:none;color:var(--ink);font-size:13px;flex:none;padding:0 6px}
-body #bar #spaceBtn:hover,main #paneSwitch #projectSettings:hover{background:var(--key)}
-main #paneSwitch #projectSettings{flex:0 0 30px;display:grid;place-items:center;padding:0;color:var(--ink)}
+body #bar #spaceBtn:hover{background:var(--key)}
 main aside #paneSwitch button{min-width:0;padding-inline:2px}
 #projectMenu{position:fixed;inset:auto;margin:0;width:min(290px,calc(100vw - 16px));max-height:calc(100dvh - 16px);padding:10px;background:var(--chrome);border:1px solid var(--edge);border-radius:13px;box-shadow:0 12px 35px #0005;color:var(--ink);font:13px system-ui}
 #projectMenu::backdrop{background:transparent}
@@ -342,7 +341,7 @@ main aside #paneSwitch #chooseGallery{min-width:0;display:flex;align-items:cente
 @media(min-width:821px){
  main:not(.wide,.focused) aside:not(.browsing){grid-template-rows:84px minmax(0,1fr) 54px}
  main:not(.wide,.focused) aside.browsing{grid-template-rows:84px auto minmax(0,1fr)}
- main aside #paneSwitch{display:grid;grid-template-columns:1fr 1fr 30px;grid-template-rows:32px 32px;gap:6px 3px}
+ main aside #paneSwitch{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:32px 32px;gap:6px 3px}
  main aside #paneSwitch #chooseGallery{grid-column:1/-1;grid-row:2}
 }
 @media(max-width:820px){

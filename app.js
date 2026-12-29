@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),stage=$('stage'),modal=$('modal'),article=modal.querySelector('article'),canvas=$('preview'),ctx=canvas.getContext('2d')
 const paths={
+adjust:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
 skin:'M14.1 4.4A7.3 7.3 0 0 0 2 10c0 5.6 3.6 10.5 7.6 10.5M6 10h.5m5 0h.5M7.3 14.5q1.7 1.5 3.4 0M19 1.7c.4 2.6 1.1 3.3 3.7 3.7C20.1 5.8 19.4 6.5 19 9c-.4-2.5-1.1-3.2-3.7-3.6C17.9 5 18.6 4.3 19 1.7ZM15 16.8l5.8-6a1.2 1.2 0 0 1 1.8 1.6L17 19m-2-2.2c-3.1 0-1.7 3.2-4 4.8 4.1.6 6.2-.4 6-2.6z',
 mask:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6a6 6 0 1 0 0 12 6 6 0 1 0 0-12M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4',
 plus:'M12 4v16M4 12h16',close:'M5 5l14 14M19 5L5 19',help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2M12 17v.2',
@@ -677,6 +678,14 @@ function renderPresets(){
 function presets(e){
  const expanded=e?.currentTarget!==$('choose')||!presetBox.classList.contains('expanded')
  presetBox.classList.toggle('expanded',expanded)
+ $('edit').querySelector('h1').textContent=expanded?'Presets':'Ajustes'
+ for(const b of document.querySelectorAll('#tools .panelMode')){
+  const active=(b.dataset.tool==='layers')===expanded
+  b.classList.toggle('on',active)
+  b.setAttribute('aria-pressed',active)
+ }
+ $('edit').scrollTop=0
+ $('switchEditor').textContent=expanded?'Ajustes':'Presets'
  $('choose').setAttribute('aria-expanded',expanded)
  renderPresets()
  if(expanded){
@@ -778,8 +787,31 @@ function rotate(turns=1){
  current.rot=(current.rot+turns)%4
  openPhoto(index)
 }
-for(let [i,t,fn] of [['photo','Editar foto',()=>{$('panel').scrollIntoView?.();$('edit').scrollTop=0;tab='Luz';controls()}],['grid','Coleção',collection],['layers','Presets',presets],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Retouch Pro · Tratamento de pele',()=>openRetouch()],['star','Detalhes',()=>{tab='Detalhe';controls();$('sliders').scrollIntoView({block:'nearest'})}]]){
- let b=button($('tools'),'',fn,i==='photo');b.dataset.i=i;b.dataset.tool=i;b.title=t;b.setAttribute('aria-label',t)}
+function openAdjustments(section='Luz'){
+ if(presetBox.classList.contains('expanded'))$('choose').click()
+ tab=section
+ controls()
+ $('edit').scrollTop=0
+ if(section==='Detalhe')$('sliders').scrollIntoView({block:'nearest'})
+}
+const switchEditor=button($('edit').firstElementChild,'Presets',()=>presetBox.classList.contains('expanded')?openAdjustments():presets())
+switchEditor.id='switchEditor'
+
+for(let [i,t,fn] of [['adjust','Ajustes',()=>openAdjustments()],['layers','Presets',presets],['grid','Coleção',collection],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Retouch Pro · Tratamento de pele',()=>openRetouch()],['star','Detalhes',()=>openAdjustments('Detalhe')]]){
+ let b=button($('tools'),'',fn,i==='adjust');b.dataset.i=i;b.dataset.tool=i;b.title=t;b.setAttribute('aria-label',t)
+ if(i==='adjust'||i==='layers'){
+  b.classList.add('panelMode')
+  b.setAttribute('aria-controls','edit')
+  b.setAttribute('aria-pressed',i==='adjust')
+  b.innerHTML='<span>'+t+'</span>'
+  b.addEventListener('click',()=>{
+   if(matchMedia('(max-width:820px)').matches&&!expandedView()){
+    const target=i==='adjust'?$('tabs'):$('folders')
+    target.scrollIntoView({block:'center'})
+   }
+  })
+ }
+}
 $('glare').onclick=()=>{
  if(current.s.glare)delete current.s.glare
  else current.s.glare=true
