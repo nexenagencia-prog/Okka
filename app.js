@@ -592,8 +592,8 @@ folderStrip.onkeydown=e=>{
 function folderForm(only=false){
  show(only?'Nova pasta':'Salvar novo preset',
   (only?'':'<label for="recipeName">Nome do preset</label><input id="recipeName" maxlength="60" autocomplete="off"><label for="destination">Pasta</label><select id="destination"></select>')+
-  '<div id="folderField"><label for="folderName">Nome da pasta</label><input id="folderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
- const dest=$('destination'),field=$('folderName')
+  '<div id="folderField"><label for="presetFolderName">Nome da pasta</label><input id="presetFolderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
+ const dest=$('destination'),field=$('presetFolderName')
  if(dest){
   dest.add(new Option('Meus presets',''))
   for(const f of catalog.folders)dest.add(new Option(f.name,f.id))
