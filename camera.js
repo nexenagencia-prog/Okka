@@ -8,6 +8,64 @@
   anchor.after(b)
  }
 
+ // Compile the editor's color transform once per change. Spatial effects stay
+ // in the full-resolution editor and never operate on the RGB cube.
+ function renderer(canvas){
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,desynchronized:true})
+  if(!gl)return null
+  const program=gl.createProgram()
+  function shader(type,code){
+   const sh=gl.createShader(type)
+   gl.shaderSource(sh,'#version 300 es\n'+code);gl.compileShader(sh)
+   gl.attachShader(program,sh);gl.deleteShader(sh)
+  }
+  shader(gl.VERTEX_SHADER,`
+   out vec2 uv;
+   void main(){
+    vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+    uv=vec2(p.x,1.-p.y);
+    gl_Position=vec4(2.*p-1.,0.,1.);
+   }`)
+  shader(gl.FRAGMENT_SHADER,`
+   precision highp float;
+   in vec2 uv;
+   uniform sampler2D camera;
+   uniform highp sampler3D colors;
+   uniform float vignette;
+   out vec4 pixel;
+   void main(){
+    vec3 rgb=texture(camera,uv).rgb;
+    vec2 p=2.*uv-1.;
+    float shade=clamp((dot(p,p)-.25)*.58,0.,1.)*vignette;
+    pixel=vec4(texture(colors,(rgb*32.+.5)/33.).rgb-shade,1.);
+   }`)
+  gl.linkProgram(program)
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null
+  gl.useProgram(program)
+  function texture(unit,type,name){
+   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(type,gl.createTexture())
+   gl.texParameteri(type,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+   gl.texParameteri(type,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+   gl.uniform1i(gl.getUniformLocation(program,name),unit)
+  }
+  texture(1,gl.TEXTURE_3D,'colors');texture(0,gl.TEXTURE_2D,'camera')
+  const shade=gl.getUniformLocation(program,'vignette')
+  return {
+   update(pic,v){
+    gl.activeTexture(gl.TEXTURE1)
+    gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,33,33,33,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pic.data.buffer))
+    gl.uniform1f(shade,v/255)
+    gl.activeTexture(gl.TEXTURE0)
+   },
+   draw(video){
+    gl.viewport(0,0,canvas.width,canvas.height)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+   },
+   dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
+  }
+ }
+
  function openCamera(){
   if(modal.open)modal.close()
   const dialog=document.createElement('dialog')
@@ -18,16 +76,16 @@
    <style>
    *{box-sizing:border-box}
    :host{display:block;height:100%;font:14px system-ui;color-scheme:dark}
-   main{height:100%;display:grid;grid-template:48px minmax(0,1fr) 84px / minmax(0,1fr) 268px;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+   main{height:100%;display:grid;grid-template:48px minmax(0,1fr) 84px / 248px minmax(0,1fr);gap:10px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
    header,footer,nav,label,section{display:flex;align-items:center;justify-content:space-between;gap:8px}
    header{grid-column:1/-1}header strong{letter-spacing:.08em;font-size:13px}
    button,select{font:inherit;color:inherit;border:0;border-radius:12px;background:#ffffff0d;padding:10px 13px;cursor:pointer;min-height:40px;max-width:100%}
    button:hover{background:#ffffff20}button[aria-pressed=true]{background:#ececed;color:#171718}
    button:disabled{opacity:.4;cursor:default}
    figure{margin:0;position:relative;background:black;border-radius:16px;overflow:hidden}
-   canvas{width:100%;height:100%;object-fit:contain}
+   video,canvas{position:absolute;inset:0;background:black;width:100%;height:100%;object-fit:contain}
    section{position:absolute;inset:0;justify-content:center;flex-direction:column;text-align:center;padding:14px;background:#151517}
-   aside{grid-area:2/2/4/3;background:#1d1d20;padding:12px;display:flex;flex-direction:column;gap:12px;border-radius:18px;min-height:0;overflow:hidden}
+   aside{grid-area:2/1/4/2;background:#1d1d20;padding:12px;display:flex;flex-direction:column;gap:12px;border-radius:18px;min-height:0;overflow:hidden}
    nav{background:#111113;border-radius:14px;padding:3px}nav button{flex:1;background:none}
    article{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
    #looks button{width:100%;text-align:left;margin-bottom:4px}
@@ -40,15 +98,19 @@
    #notice{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);background:#111c;border-radius:10px;padding:8px;text-align:center}
    [hidden],#notice:empty{display:none}
    @media(max-width:700px) and (orientation:portrait){
-    main{grid-template:44px minmax(0,1fr) min(27dvh,220px) 74px/100%;gap:7px}
-    aside{grid-area:3/1;padding:8px;gap:6px}
-    #looks button{width:49%;margin-right:1%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    main{grid-template:44px minmax(0,1fr) 74px/clamp(98px,29vw,155px) minmax(0,1fr);gap:6px;padding-inline:5px}
+    aside{padding:5px;gap:6px;font-size:12px}
+    nav{flex-direction:column;gap:2px}
+    nav button,select,#auto{width:100%;padding:5px}
+    #looks button{padding:6px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+    label,small{flex-wrap:wrap;gap:1px}#controls{padding:0}
+    #name{font-size:11px}header strong{font-size:11px}
    }
-   @media(max-height:510px){main{grid-template:40px minmax(0,1fr) 56px/minmax(0,1fr) 215px;gap:5px}#snap{width:54px;height:54px}aside{padding:6px;gap:4px}}
+   @media(max-height:510px){main{grid-template:40px minmax(0,1fr) 56px/200px minmax(0,1fr);gap:5px}#snap{width:54px;height:54px}aside{padding:6px;gap:4px}}
    </style>
    <main>
     <header><button id="exit">‹ Voltar</button><strong>NEO1</strong><button id="swap" disabled>Trocar câmera</button></header>
-    <figure><video muted playsinline hidden></video><canvas></canvas><section><span role="status"></span><button id="retry" hidden>Tentar novamente</button></section><div id="notice" role="status"></div></figure>
+    <figure><video muted playsinline></video><canvas hidden></canvas><canvas id="fallback" hidden></canvas><section><span role="status"></span><button id="retry" hidden>Tentar novamente</button></section><div id="notice" role="status"></div></figure>
     <aside><nav><button id="presets">Presets</button><button id="settings">Ajustes</button></nav>
     <article id="looks"><select aria-label="Pasta de presets"></select><div></div></article>
     <article id="controls" hidden><button id="auto">Automático</button><div id="light"></div><div id="hardware"></div></article></aside>
@@ -59,7 +121,7 @@
   const groups=new Map([['CAM',seasonKeys.filter(isCam)],['Outros presets',Object.keys(styles).filter(k=>k!=='Original'&&!isCam(k))]])
   for(const f of catalog.folders)groups.set(f.name+' · pessoais',catalog.entries.filter(e=>e.folder===f.id).map(e=>e.id))
   for(const [name,keys] of groups)if(keys.length)folder.add(new Option(name,name))
-  let selected='Original',settings=clean(),stream,worker,frame,epoch=0,devices=[],deviceId,revision=0
+  let selected='Original',settings=clean(),stream,worker,frame,gpu,capture,photoOptions,epoch=0,devices=[],deviceId,revision=0
   function tab(looks){
    q('#looks').hidden=!looks;q('#controls').hidden=looks
    q('#presets').setAttribute('aria-pressed',looks);q('#settings').setAttribute('aria-pressed',!looks)
@@ -109,7 +171,7 @@
       const change={[key]:value}
       if(key==='iso'&&caps.exposureMode?.includes('manual'))change.exposureMode='manual'
       try{
-       await track.applyConstraints({advanced:[change]})
+       await track.applyConstraints({...track.getConstraints(),advanced:[change]})
        const applied=track.getSettings()[key]
        if(applied==null||Math.abs(applied-value)>(range.step||.1)/2)throw Error()
        q('#auto').setAttribute('aria-pressed',false);q('#notice').textContent=''
@@ -122,8 +184,14 @@
    }
    q('#auto').setAttribute('aria-pressed',actual.exposureMode!=='manual')
   }
+  function cancelPreview(){
+   if(video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(frame)
+   else cancelAnimationFrame(frame)
+   worker?.terminate()
+  }
   function stop(){
-   epoch++;cancelAnimationFrame(frame);worker?.terminate()
+   epoch++;cancelPreview();capture=photoOptions=null
+   view.hidden=q('#fallback').hidden=true
    stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;snap.disabled=true
   }
   function status(msg,retry=false){
@@ -137,20 +205,42 @@
    status('Abrindo câmera…')
    if(!navigator.mediaDevices?.getUserMedia)return fail('Abra a NEO1 em HTTPS em um navegador com acesso à câmera.')
    try{
+    const still=typeof ImageCapture==='function'&&ImageCapture.prototype.takePhoto
     const source=await navigator.mediaDevices.getUserMedia({audio:false,video:{
-     ...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}}),width:{ideal:3840},height:{ideal:2160}
+     ...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}}),width:{ideal:still?1920:4096},height:{ideal:still?1080:3072},frameRate:{ideal:30}
     }})
     if(token!==epoch)return source.getTracks().forEach(t=>t.stop())
     stream=source
     if(document.hidden){close();return}
     const track=stream.getVideoTracks()[0]
+    // Some devices bind still size to stream size. Prefer the larger
+    // sensor mode there, but keep the display pipeline independently sized.
+    const caps=track.getCapabilities?.()||{}
+    async function readSize(){
+     try{
+      const info=await capture?.getPhotoCapabilities?.()
+      if(token!==epoch||!info)return
+      const imageWidth=info.imageWidth?.max,imageHeight=info.imageHeight?.max
+      if(imageWidth&&imageHeight)photoOptions={imageWidth,imageHeight}
+     }catch{}
+    }
+    if(still)try{capture=new ImageCapture(track)}catch{}
+    await readSize()
+    if(token!==epoch)return
+    const w=caps.width?.max,h=caps.height?.max
+    if(w&&h&&w*h>(photoOptions?.imageWidth*photoOptions?.imageHeight||0)){
+     await track.applyConstraints({...track.getConstraints(),width:{ideal:w},height:{ideal:h}}).catch(()=>{})
+     if(token!==epoch)return
+     await readSize()
+     if(token!==epoch)return
+    }
     deviceId=track.getSettings().deviceId
     track.onended=()=>{if(token===epoch)fail('Câmera desconectada.')}
     video.srcObject=stream;await video.play()
     if(token!==epoch)return
     const modes=track.getCapabilities?.().exposureMode
     if(modes?.includes('continuous')){
-     await track.applyConstraints({advanced:[{exposureMode:'continuous'}]}).catch(()=>{})
+     await track.applyConstraints({...track.getConstraints(),advanced:[{exposureMode:'continuous'}]}).catch(()=>{})
      if(token!==epoch)return
     }
     hardware(track)
@@ -159,29 +249,87 @@
      devices=list.filter(d=>d.kind==='videoinput'&&d.deviceId)
      q('#swap').disabled=devices.length<2
     }).catch(()=>{})
+    if(gpu===undefined)gpu=renderer(view)
+    view.onwebglcontextlost=()=>{if(token===epoch){gpu=null;start(deviceId)}}
     worker=new Worker('engine.js')
     worker.onerror=()=>{if(token===epoch)fail('Falha na prévia. Tente novamente.')}
-    let sent
-    function preview(){
-     if(token!==epoch)return
-     if(video.readyState<2){frame=requestAnimationFrame(preview);return}
-     const w=video.videoWidth,h=video.videoHeight,k=Math.min(1,640/Math.max(w,h))
-     const width=Math.round(w*k),height=Math.round(h*k)
-     if(view.width!==width||view.height!==height){view.width=buffer.width=width;view.height=buffer.height=height}
-     ctx.drawImage(video,0,0,width,height)
-     const data=ctx.getImageData(0,0,width,height)
-     sent=revision
-     worker.postMessage({pic:data,s:settings,ref:styles[settings.preset],ev:meter(data.data)},[data.data.buffer])
-    }
-    worker.onmessage=e=>{
-     if(token!==epoch)return
-     if(sent===revision){
-      view.getContext('2d').putImageData(e.data,0,0)
-      status('');snap.disabled=false
+    let sent=-1,processing=false,ready=false,last=-1,limit=1280,elapsed=0,samples=0
+    const output=q('#fallback'),cpu=output.getContext('2d')
+    const scaled=document.createElement('canvas'),scale=scaled.getContext('2d',{alpha:false})
+    function compile(){
+     const s=structuredClone(settings),ref=structuredClone(styles[s.preset])
+     const v=(s.vignette||0)+(ref?.look?.vignette||0)*s.mix/100
+     for(const p of [s,ref?.look])if(p){
+      for(const key of ['vignette','sharp','texture','clarity','haze','radial','gradient','brush','spots','retouch','skyMask','glare','zones','portrait','protect','skin'])delete p[key]
      }
-     frame=requestAnimationFrame(preview)
+     if(ref)delete ref.filmGrain
+     const pic=new ImageData(1089,33),d=pic.data
+     for(let i=0,j=0;i<d.length;i+=4,j++){
+      d[i]=j%33*255/32;d[i+1]=(Math.floor(j/33)%33)*255/32;d[i+2]=Math.floor(j/1089)*255/32;d[i+3]=255
+     }
+     processing=true;sent=revision
+     worker.onmessage=e=>{
+      if(token!==epoch)return
+      processing=false
+      if(sent===revision){gpu.update(e.data,v);ready=true}
+     }
+     worker.postMessage({pic,s,ref,ev:0},[d.buffer])
     }
-    preview()
+    function schedule(){
+     frame=video.requestVideoFrameCallback?video.requestVideoFrameCallback(preview):requestAnimationFrame(preview)
+    }
+    function preview(now,meta){
+     if(token!==epoch||q('aside').inert)return
+     schedule()
+     if(video.readyState<2||!video.videoWidth)return
+     const time=meta?.mediaTime??video.currentTime
+     if(time===last)return
+     last=time
+     if(snap.disabled){status('');snap.disabled=false}
+     if(selected==='Original'&&!['exposure','light','contrast','high','shadow','temp','sat'].some(key=>settings[key])){
+      view.hidden=output.hidden=true;return
+     }
+     const w=video.videoWidth,h=video.videoHeight
+     const fast=gpu&&!styles[settings.preset]?.curves&&!settings.auto
+     if(fast){
+      if(!processing&&sent!==revision)compile()
+      if(!ready)return
+      const k=Math.min(1,limit/Math.max(w,h))
+      const width=Math.round(w*k),height=Math.round(h*k)
+      if(view.width!==width||view.height!==height){view.width=width;view.height=height}
+      if(k<.7){
+       if(scaled.width!==width||scaled.height!==height){scaled.width=width;scaled.height=height}
+       scale.drawImage(video,0,0,width,height)
+       gpu.draw(scaled)
+      }else gpu.draw(video)
+      view.hidden=false;output.hidden=true
+      if(meta&&meta.processingDuration!=null){
+       elapsed+=performance.now()-now
+       if(++samples===12){
+        if(elapsed>160)limit=Math.max(640,limit-320)
+        elapsed=samples=0
+       }
+      }
+     }else if(!processing){
+      // Fallback: never queue frames, and skip metering for manual looks.
+      const k=Math.min(1,limit/2/Math.max(w,h))
+      const width=Math.round(w*k),height=Math.round(h*k)
+      if(buffer.width!==width||buffer.height!==height){buffer.width=width;buffer.height=height}
+      ctx.drawImage(video,0,0,width,height)
+      const pic=ctx.getImageData(0,0,width,height),started=performance.now()
+      processing=true;sent=revision
+      worker.onmessage=e=>{
+       if(token!==epoch)return
+       processing=false
+       if(sent!==revision)return
+       if(performance.now()-started>42)limit=Math.max(640,limit-160)
+       if(output.width!==width||output.height!==height){output.width=width;output.height=height}
+       cpu.putImageData(e.data,0,0);output.hidden=false;view.hidden=true
+      }
+      worker.postMessage({pic,s:settings,ref:styles[settings.preset],ev:settings.auto?meter(pic.data):0},[pic.data.buffer])
+     }
+    }
+    schedule()
    }catch(e){
     if(token===epoch)fail(({NotAllowedError:'Permita a câmera nas configurações do site e do aparelho.',NotFoundError:'Nenhuma câmera encontrada.',NotReadableError:'Câmera ocupada. Feche outros apps que estejam usando a câmera.'})[e.name]||'Não foi possível abrir a câmera.')
    }
@@ -189,7 +337,7 @@
   q('#swap').onclick=()=>start(devices[(devices.findIndex(d=>d.deviceId===deviceId)+1)%devices.length].deviceId)
   q('#retry').onclick=()=>start()
   q('#auto').onclick=()=>{if(stream?.active){resetLight();start(deviceId)}}
-  function close(){stop();dialog.close();dialog.remove();document.removeEventListener('visibilitychange',visibility)}
+  function close(){stop();gpu?.dispose();dialog.close();dialog.remove();document.removeEventListener('visibilitychange',visibility)}
   function visibility(){if(document.hidden&&stream?.active)close()}
   document.addEventListener('visibilitychange',visibility)
   dialog.onkeydown=e=>e.stopPropagation()
@@ -197,18 +345,27 @@
   q('#exit').onclick=close
   snap.onclick=async()=>{
    if(video.readyState<2)return
-   const photo=document.createElement('canvas'),s=structuredClone(settings)
-   photo.width=video.videoWidth;photo.height=video.videoHeight
+   const s=structuredClone(settings)
    const token=epoch
-   cancelAnimationFrame(frame);worker.terminate();snap.disabled=true
+   cancelPreview();snap.disabled=true
    q('aside').inert=true;q('#swap').disabled=true
    status('Preparando foto…')
    try{
-    photo.getContext('2d').drawImage(video,0,0)
-    const blob=await new Promise(resolve=>photo.toBlob(resolve,'image/jpeg',.98))
+    let blob
+    if(capture&&(!photoOptions||photoOptions.imageWidth*photoOptions.imageHeight>=video.videoWidth*video.videoHeight)){
+     try{blob=await capture.takePhoto(photoOptions||{})}
+     catch{if(photoOptions&&token===epoch)blob=await capture.takePhoto().catch(()=>null)}
+    }
+    if(token!==epoch)return
+    if(!blob?.size){
+     const photo=document.createElement('canvas')
+     photo.width=video.videoWidth;photo.height=video.videoHeight
+     photo.getContext('2d').drawImage(video,0,0)
+     blob=await new Promise(resolve=>photo.toBlob(resolve,'image/jpeg',1))
+    }
     if(token!==epoch)return
     if(!blob)throw Error()
-    const file=new File([blob],'NEO1-'+Date.now()+'.jpg',{type:blob.type})
+    const file=new File([blob],'NEO1-'+Date.now()+({ 'image/png':'.png','image/webp':'.webp' }[blob.type]||'.jpg'),{type:blob.type})
     close()
     projectImport([{...item(file,file.name),s}])
    }catch{if(token===epoch)fail('Não foi possível capturar a foto.')}
