@@ -40,6 +40,22 @@ function balance(d,shift){
   d[i]=lut[d[i]];d[i+1]=lut[d[i+1]];d[i+2]=lut[d[i+2]]
  }
 }
+// Neutralize warm highlights. Fade out on saturated colors and reddish skin.
+function neutralizeWhites(d,strength){
+ const amount=clamp(strength/100)
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i],g=d[i+1],b=d[i+2],yellow=Math.min(r,g)-b
+  if(yellow<=0)continue
+  const peak=Math.max(r,g),light=.25*r+.65*g+.1*b
+  const mask=clamp((light-145)/65)*clamp((82-peak+b)/42)*
+   clamp((25-Math.abs(r-g))/15)*clamp(yellow/6)
+  if(!mask)continue
+  const t=amount*mask,target=light+.65*(peak-light)
+  d[i]=r+t*(target-r)
+  d[i+1]=g+t*(target-g)
+  d[i+2]=b+t*(target-b)
+ }
+}
 function grade(pic,s,ref,ev){
  const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves&&!ref.look?s.mix/100:0
  if(s.spots)for(const spot of s.spots)repairSpot(d,w,h,spot)
@@ -98,6 +114,7 @@ function grade(pic,s,ref,ev){
  if(s.auto&&ev)balance(d,ev)
  if(s.mixer)mixColors(d,s.mixer)
  if(s.curves)mapCurves(d,s.curves)
+ if(s.neutralWhite>0)neutralizeWhites(d,s.neutralWhite)
  if(s.texture)detailBand(d,w,h,.0025,s.texture/70)
  if(s.clarity)detailBand(d,w,h,.018,s.clarity/65)
  if(s.haze)detailBand(d,w,h,.035,s.haze/100,true)

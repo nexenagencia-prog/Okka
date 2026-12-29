@@ -31,7 +31,7 @@ modal.addEventListener('close',()=>{
 })
 let timer
 function notify(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').style.display='block';timer=setTimeout(()=>$('toast').style.display='none',3300)}
-const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras',whites:'Brancos',blacks:'Pretos'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração'},Detalhe:{texture:'Textura',clarity:'Clareza',haze:'Desembaçar',sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
+const groups={Luz:{exposure:'Exposição',light:'Luminosidade',contrast:'Contraste',high:'Realces',shadow:'Sombras',whites:'Brancos',blacks:'Pretos'},Cor:{temp:'Temperatura',tint:'Matiz',sat:'Saturação',vib:'Vibração',neutralWhite:'Remover amarelado'},Detalhe:{texture:'Textura',clarity:'Clareza',haze:'Desembaçar',sharp:'Nitidez',vignette:'Vinheta',mix:'Intensidade do preset'}}
 function clean(){return {auto:false,preset:'Original',...Object.fromEntries(Object.values(groups).flatMap(g=>Object.keys(g).map(k=>[k,k==='mix'?100:0])))}}
 const item=(file,name)=>({file,name,s:clean(),rot:0})
 let photos=['Aurora','Brisa','Sol','Sombra','Âmbar'].map((n,i)=>item(i+'.webp',n+' 0'+(i+1)+'.webp')),index=0,current=photos[0],tab='Luz',pic=null,ev=0,before=false,seq=0,frame
@@ -352,7 +352,7 @@ function controls(){
  $('sliders').replaceChildren()
  for(let [k,title] of Object.entries(groups[tab])){
  let l=document.createElement('label');l.innerHTML='<span class="row">'+title+'<output></output></span><input type="range" aria-label="'+title+'">'
- let input=l.lastChild;input.min=['mix','sharp','vignette'].includes(k)?0:-100;input.max=100;input.value=current.s[k]??0
+ let input=l.lastChild;input.min=['mix','sharp','vignette','neutralWhite'].includes(k)?0:-100;input.max=100;input.value=current.s[k]??0
  function update(){let v=+input.value;l.querySelector('output').value=k==='exposure'?(v/50).toFixed(2)+' EV':v+(k==='mix'?'%':'');input.style.setProperty('--p',(v-input.min)/(100-input.min)*100+'%')}
  input.oninput=()=>{current.s[k]=+input.value;update();change()};input.ondblclick=()=>{input.value=clean()[k];input.oninput()};update();$('sliders').append(l)
  }
@@ -1311,6 +1311,7 @@ function openSky(){
  c.onpointermove=e=>{if(tool&&c.hasPointerCapture(e.pointerId))stroke(e)}
  c.onlostpointercapture=()=>{last=null}
  for(const [key,title] of Object.entries({radius:'Pincel',...groups.Luz,...groups.Cor})){
+  if(key==='neutralWhite')continue
   const l=document.createElement('label')
   l.innerHTML='<span>'+title+'</span><output></output><input type="range" aria-label="'+title+' do céu">'
   const input=l.lastChild,out=l.querySelector('output')
