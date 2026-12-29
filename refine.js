@@ -46,29 +46,79 @@ function switchPane(looks){
  sideList.hidden=looks;sideLooks.hidden=!looks
  showPhotos.setAttribute('aria-pressed',!looks);showLooks.setAttribute('aria-pressed',looks)
  if(looks)fillLooks()
- else requestAnimationFrame(slideToTile)
+ else {stopLooks();requestAnimationFrame(slideToTile)}
 }
-let looksFrame=0
-function fillLooks(){
+let looksFrame=0,lookObserver,lookSize
+function stopLooks(){
  cancelAnimationFrame(looksFrame)
- if(sideLooks.hidden||!pic)return
+ lookObserver?.disconnect()
+ lookSize?.disconnect()
+ lookObserver=lookSize=null
+}
+function fillLooks(){
+ stopLooks()
+ looksFrame=0
+ if(sideLooks.hidden||!pic||!baseCanvas)return
  const prev=sideLooks.scrollTop,offset=sideLooks.scrollLeft
- const raw=pixels(surface(baseCanvas,0,128,current.s.angle))
+ const source=baseCanvas,photo=current,angle=current.s.angle
  const keys=[...new Set(['Original',...customNames().reverse(),...Array.from(recipes.keys()).reverse(),'1B','1C',...cinemaInfo.keys(),...lrKeys,...seasonKeys])]
  sideLooks.replaceChildren()
- const pending=[]
+ const pending=new Set()
  for(const n of keys){
   const b=button(sideLooks,'',()=>{setStyle(n);markActive()})
   b.dataset.key=n
   const c=document.createElement('canvas'),span=document.createElement('span')
-  c.width=raw.width;c.height=raw.height;span.textContent=labelFor(n);b.append(c,span);b.title=span.textContent
-  pending.push(()=>{
-   const s=settingsFor(n,current.s)
-   c.getContext('2d').putImageData(grade(new ImageData(raw.data.slice(),raw.width,raw.height),s,styles[n],ev),0,0)
-  })
+  c.width=c.height=1
+  span.textContent=labelFor(n);b.append(c,span);b.title=span.textContent
  }
- function draw(){if(sideLooks.hidden)return;for(let j=0;j<3&&pending.length;j++)pending.shift()();if(pending.length)looksFrame=requestAnimationFrame(draw)}
- markActive();sideLooks.scrollTop=prev;sideLooks.scrollLeft=offset;draw()
+ markActive();sideLooks.scrollTop=prev;sideLooks.scrollLeft=offset
+ const sample=sideLooks.querySelector('canvas')
+ let raw,scale
+ function draw(){
+  looksFrame=0
+  if(!pending.size||sideLooks.hidden||source!==baseCanvas||photo!==current||!pic)return
+  const c=pending.values().next().value
+  pending.delete(c)
+  const n=c.parentElement.dataset.key
+  const s=settingsFor(n,current.s)
+  const copy=new ImageData(raw.data.slice(),raw.width,raw.height)
+  c.width=raw.width;c.height=raw.height
+  c.getContext('2d').putImageData(grade(copy,s,styles[n],ev),0,0)
+  if(pending.size)looksFrame=requestAnimationFrame(draw)
+ }
+ function resize(){
+  if(!sample.isConnected||sideLooks.hidden||source!==baseCanvas||!sample.clientWidth)return
+  // object-fit: cover needs both axes at physical display resolution.
+  const next=Math.min(1,Math.max(2,devicePixelRatio)*Math.max(
+   sample.clientWidth/source.width,sample.clientHeight/source.height))
+  if(scale===next)return
+  scale=next
+  const frame=angle?surface(source,0,Infinity,angle):source
+  const mini=document.createElement('canvas')
+  mini.width=Math.ceil(source.width*scale);mini.height=Math.ceil(source.height*scale)
+  const g=mini.getContext('2d')
+  g.imageSmoothingQuality='high'
+  g.drawImage(frame,0,0,mini.width,mini.height)
+  raw=pixels(mini)
+  pending.clear()
+  lookObserver?.disconnect()
+  lookObserver=new IntersectionObserver((entries,observer)=>{
+   if(observer!==lookObserver)return
+   for(const {target,isIntersecting} of entries){
+    if(isIntersecting)pending.add(target)
+    else{
+     pending.delete(target)
+     // Release offscreen buffers for large preset libraries.
+     if(target.width>1)target.width=target.height=1
+    }
+   }
+   if(pending.size&&!looksFrame)looksFrame=requestAnimationFrame(draw)
+  },{root:sideLooks,rootMargin:'140px 72px'})
+  for(const c of sideLooks.querySelectorAll('canvas'))lookObserver.observe(c)
+ }
+ lookSize=new ResizeObserver(resize)
+ lookSize.observe(sample)
+ resize()
 }
 function markActive(){for(const b of sideLooks.children)b.setAttribute('aria-pressed',b.dataset.key===current.s.preset)}
 new MutationObserver(()=>{if(!sideLooks.hidden)fillLooks()}).observe(canvas,{attributes:true,attributeFilter:['width']})
