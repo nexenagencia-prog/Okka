@@ -441,3 +441,11 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
 #gallery #proofSettings #linkProof{user-select:all}
 #gallery #proofSettings #proofStatus{position:sticky;bottom:8px;background:#202025;border-radius:8px;padding:8px}
 #gallery #proofSettings #proofStatus:empty{display:none}
+
+#quick .presetRow{display:grid;grid-template-columns:minmax(0,1fr) auto}
+#panel #edit .expanded #quick .presetRow .movePreset{
+ width:40px;min-height:40px;padding:0;justify-content:center;align-items:center;
+ font-size:19px;color:color-mix(in srgb,var(--ink) 65%,transparent)
+}
+#panel #edit .expanded #quick .presetRow .movePreset:is(:hover,:focus-visible){color:var(--ink);background:var(--key)}
+#modal output#recipeName{font-size:13px;overflow-wrap:anywhere}

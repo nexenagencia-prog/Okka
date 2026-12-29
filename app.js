@@ -611,31 +611,57 @@ folderStrip.onkeydown=e=>{
  const next=e.key==='ArrowLeft'?e.target.previousElementSibling:e.target.nextElementSibling
  if(next){next.focus({preventScroll:true});next.click()}
 }
-function folderForm(only=false){
- show(only?'Nova pasta':'Salvar novo preset',
-  (only?'':'<label for="recipeName">Nome do preset</label><input id="recipeName" maxlength="60" autocomplete="off"><label for="destination">Pasta</label><select id="destination"></select>')+
+function presetFolder(key){
+ const recipe=recipes.get(key)
+ if(recipe)return recipe.folder
+ if(catalog.moves && Object.hasOwn(catalog.moves,key))return catalog.moves[key]
+ if(seasonKeys.includes(key))return isCam(key)?'cam':'season'
+ if(filmFKeys.includes(key))return 'filmF'
+ if(cinema08.some(row=>row[0]===key))return 'neo08'
+ return cinemaInfo.has(key)||['1B','1C'].includes(key)?'*':''
+}
+function presetKeys(folder){
+ const keys=new Set(['Original','1B','1C',...lrKeys.slice().reverse(),...seasonKeys,...cinemaInfo.keys(),...customNames().reverse(),...catalog.entries.map(e=>e.id).reverse()])
+ return [...keys].filter(k=>folder==='*'?presetFolder(k)!=='cam':k!=='Original'&&presetFolder(k)===folder)
+}
+function folderForm(only=false,moving=null){
+ show(moving?'Mover preset':only?'Nova pasta':'Salvar novo preset',
+  (only?'':(moving?'<output id="recipeName"></output>':'<label for="recipeName">Nome do preset</label><input id="recipeName" maxlength="60" autocomplete="off">')+'<label for="destination">Pasta</label><select id="destination"></select>')+
   '<div id="folderField"><label for="presetFolderName">Nome da pasta</label><input id="presetFolderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
  const dest=$('destination'),field=$('presetFolderName')
  if(dest){
-  dest.add(new Option('Meus presets',''))
-  for(const f of catalog.folders)dest.add(new Option(f.name,f.id))
+  if(moving){
+   $('recipeName').textContent=labelFor(moving)
+   for(const b of folderStrip.children){
+    const id=b.dataset.folder
+    if(id!=='*'&&id!==presetFolder(moving))dest.add(new Option(b.textContent,id))
+   }
+  }else{
+   dest.add(new Option('Meus presets',''))
+   for(const f of catalog.folders)dest.add(new Option(f.name,f.id))
+   dest.value=catalog.folders.some(f=>f.id===activeFolder)?activeFolder:''
+  }
   dest.add(new Option('＋ Nova pasta','+'))
-  dest.value=catalog.folders.some(f=>f.id===activeFolder)?activeFolder:''
+  if(moving)dest.value=catalog.folders.find(f=>f.id!==presetFolder(moving))?.id??(presetFolder(moving)===''?'+':'')
   dest.onchange=()=>{$('folderField').hidden=dest.value!=='+';if(dest.value==='+')field.focus()}
   dest.onchange()
  }
- const submit=button(article,only?'Criar pasta':'Salvar preset',()=>{
+ const submit=button(article,moving?'Mover':only?'Criar pasta':'Salvar preset',()=>{
   const next=structuredClone(catalog)
   let folder=dest?.value
   const fail=t=>$('saveError').textContent=t
   if(only||folder==='+'){
    const name=field.value.trim().normalize('NFC')
    if(!name)return fail('Digite o nome da pasta.')
-   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cam','cinema f','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
+   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cam','cinema 08','cinema f','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
    folder=crypto.randomUUID();next.folders.push({id:folder,name})
   }
   let entry
-  if(!only){
+  if(moving){
+   const saved=next.entries.find(e=>e.id===moving)
+   if(saved)saved.folder=folder
+   else next.moves={...next.moves,[moving]:folder}
+  }else if(!only){
    const name=$('recipeName').value.trim().normalize('NFC')
    if(!name)return fail('Digite o nome do preset.')
    if(['Original','Off',...Object.values(names),...customNames()].some(k=>k.toLowerCase()===name.toLowerCase()))return fail('Esse nome já está em uso.')
@@ -650,6 +676,16 @@ function folderForm(only=false){
    next.entries.push(entry)
   }
   if(!commitCatalog(next))return
+  if(moving){
+   const saved=catalog.entries.find(e=>e.id===moving)
+   if(saved)registerRecipe(saved)
+   const target=catalog.folders.find(f=>f.id===folder)?.name||dest.selectedOptions[0].text
+   modal.close()
+   buildFolderStrip()
+   renderPresets()
+   notify(labelFor(moving)+' movido para '+target+'.')
+   return
+  }
   if(entry)registerRecipe(entry)
   activeFolder=folder;buildFolderStrip()
   modal.close()
@@ -659,7 +695,7 @@ function folderForm(only=false){
  },true)
  article.onkeydown=null
  for(const input of article.querySelectorAll('input'))input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit.click()}
- ;(only?field:$('recipeName')).focus()
+ ;(moving?(dest.value==='+'?field:dest):only?field:$('recipeName')).focus()
 }
 $('saveRecipe').onclick=()=>folderForm()
 $('addFolder').onclick=()=>folderForm(true)
@@ -671,30 +707,29 @@ function initRecipes(){
 function renderPresets(){
  const host=$('quick'),expanded=presetBox.classList.contains('expanded')
  const folder=activeFolder
- const keys=['Original','1B','1C']
- if(expanded){
-  if(folder==='*')keys.push(...lrKeys.slice().reverse(),...seasonKeys.filter(key=>!isCam(key)),...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
-  else {
-   keys.length=0
-   if(folder==='neo08')keys.push(...cinema08.map(row=>row[0]))
-   if(folder==='filmF')keys.push(...filmFKeys)
-   if(folder==='season'||folder==='cam')keys.push(...seasonKeys.filter(key=>isCam(key)===(folder==='cam')))
-  }
-  if(folder==='*'||!folder)keys.push(...customNames().reverse())
-  keys.push(...catalog.entries.filter(e=>folder==='*'||folder===e.folder).reverse().map(e=>e.id))
- }
- const signature=JSON.stringify([expanded,keys])
+ const keys=expanded?presetKeys(folder):['Original','1B','1C']
+ const signature=JSON.stringify([expanded,folder,keys])
  if(host.dataset.items!==signature){
   host.dataset.items=signature
   host.replaceChildren()
-  if(!keys.length)host.textContent='Pasta vazia. Use “Salvar novo preset”.'
+  if(!keys.length)host.textContent='Pasta vazia. Use ⋯ em um preset para movê-lo para cá.'
   for(const n of keys){
-   const b=button(host,n==='Original'?(expanded?'Original':'Off'):labelFor(n),()=>{setStyle(n);if(expanded&&matchMedia('(max-width:820px)').matches&&!expandedView())stage.scrollIntoView({block:'start'})})
+   const row=document.createElement('div')
+   row.className='presetRow'
+   if(expanded)host.append(row)
+   const b=button(expanded?row:host,n==='Original'?(expanded?'Original':'Off'):labelFor(n),()=>{setStyle(n);if(expanded&&matchMedia('(max-width:820px)').matches&&!expandedView())stage.scrollIntoView({block:'start'})})
+   if(expanded&&n!=='Original'){
+    const move=button(row,'⋯',()=>folderForm(false,n))
+    move.className='movePreset'
+    move.title='Mover '+labelFor(n)+' para outra pasta'
+    move.setAttribute('aria-label',move.title)
+    move.setAttribute('aria-haspopup','dialog')
+   }
    if(cinemaInfo.has(n))b.title=cinemaInfo.get(n)
   }
  }
  keys.forEach((n,i)=>{
-  const active=current.s.preset===n,b=host.children[i]
+  const active=current.s.preset===n,b=expanded?host.children[i].firstElementChild:host.children[i]
   b.classList.toggle('on',active);b.setAttribute('aria-pressed',active)
  })
 }

@@ -60,9 +60,8 @@ function fillLooks(){
  looksFrame=0
  if(sideLooks.hidden||!pic||!baseCanvas)return
  const source=baseCanvas,photo=current,angle=current.s.angle
- const cam=activeFolder==='cam'
- const keys=cam?seasonKeys.filter(isCam):[...new Set(['Original',...customNames().reverse(),...Array.from(recipes.keys()).reverse(),'1B','1C',...cinemaInfo.keys(),...lrKeys,...seasonKeys])].filter(key=>!isCam(key))
- if(sideLooks.dataset.cam!==String(cam)){sideLooks.scrollTop=sideLooks.scrollLeft=0;sideLooks.dataset.cam=String(cam)}
+ const keys=presetKeys(activeFolder)
+ if(sideLooks.dataset.folder!==activeFolder){sideLooks.scrollTop=sideLooks.scrollLeft=0;sideLooks.dataset.folder=activeFolder}
  const prev=sideLooks.scrollTop,offset=sideLooks.scrollLeft
  sideLooks.replaceChildren()
  const pending=new Set()
@@ -74,6 +73,7 @@ function fillLooks(){
   span.textContent=labelFor(n);b.append(c,span);b.title=span.textContent
  }
  markActive();sideLooks.scrollTop=prev;sideLooks.scrollLeft=offset
+ if(!keys.length)return
  const sample=sideLooks.querySelector('canvas')
  let raw,scale
  function draw(){
@@ -126,6 +126,6 @@ function markActive(){for(const b of sideLooks.children)b.setAttribute('aria-pre
 new MutationObserver(()=>{if(!sideLooks.hidden)fillLooks()}).observe(canvas,{attributes:true,attributeFilter:['width']})
 new MutationObserver(()=>{if(!sideLooks.hidden)markActive()}).observe($('quick'),{attributes:true,subtree:true,attributeFilter:['aria-pressed']})
 new MutationObserver(()=>{
- if(!sideLooks.hidden&&sideLooks.dataset.cam!==String(activeFolder==='cam'))fillLooks()
+ if(!sideLooks.hidden)fillLooks()
 }).observe($('quick'),{attributes:true,attributeFilter:['data-items']})
 switchPane(false)

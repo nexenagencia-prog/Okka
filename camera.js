@@ -118,8 +118,8 @@
    </main>`
   const q=s=>root.querySelector(s),video=q('video'),view=q('canvas'),snap=q('#snap'),folder=q('select')
   const buffer=document.createElement('canvas'),ctx=buffer.getContext('2d',{willReadFrequently:true})
-  const groups=new Map([['CAM',seasonKeys.filter(isCam)],['Outros presets',Object.keys(styles).filter(k=>k!=='Original'&&!isCam(k))]])
-  for(const f of catalog.folders)groups.set(f.name+' · pessoais',catalog.entries.filter(e=>e.folder===f.id).map(e=>e.id))
+  const groups=new Map([['CAM',presetKeys('cam')],['Outros presets',presetKeys('*').filter(k=>k!=='Original'&&!catalog.folders.some(f=>f.id===presetFolder(k)))]])
+  for(const f of catalog.folders)groups.set(f.name+' · pessoais',presetKeys(f.id))
   for(const [name,keys] of groups)if(keys.length)folder.add(new Option(name,name))
   let selected='Original',settings=clean(),stream,worker,frame,gpu,capture,photoOptions,epoch=0,devices=[],deviceId,revision=0
   function tab(looks){
