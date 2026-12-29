@@ -1,13 +1,86 @@
 'use strict'
-function drawHistogram({data}){
- const g=$('hist').getContext('2d'),bins=Array.from({length:3},()=>new Uint32Array(128))
- for(let i=0;i<data.length;i+=4*Math.max(1,Math.floor(data.length/160000)))
- for(let j=0;j<3;j++)bins[j][data[i+j]>>1]++
- g.clearRect(0,0,350,44);g.globalCompositeOperation='lighter'
- bins.forEach((a,j)=>{g.fillStyle=['#ff555599','#54dd9699','#668affaa'][j]
- const max=Math.sqrt(Math.max(1,...a))
- a.forEach((n,i)=>g.fillRect(i*350/128,44,3,-42*Math.sqrt(n)/max))})
-}
+const tonalGraph=(()=>{
+ const hist=$('hist'),g=hist.getContext('2d')
+ const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'
+ for(const [id,path] of Object.entries({
+  undo:'M9 5 3 11l6 6M3 11h12a6 6 0 0 1 6 6v2',
+  redo:'m15 5 6 6-6 6m6-6H9a6 6 0 0 0-6 6v2',
+  cropper:'M6 3v13q0 2 2 2h13M3 6h13q2 0 2 2v13',
+  pro:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0'
+ })){
+  const b=$(id)
+  b.innerHTML=icon(path)+(id==='undo'||id==='redo'?'':b.textContent)
+ }
+ const card=document.createElement('button')
+ card.type='button';card.id='toneChart'
+ card.innerHTML='<span class="toneHead"><span>Luminosidade média</span><span class="toneMode">RGB '+icon('M4 12h16m-6-6 6 6-6 6')+'</span></span><span class="toneValue"><span>—</span><small>%</small></span>'
+ hist.before(card);card.append(hist)
+ hist.setAttribute('aria-hidden','true')
+ card.insertAdjacentHTML('beforeend','<span class="toneAxis"><span>0</span><span>64</span><span>128</span><span>192</span><span>255</span></span>')
+ const label=card.querySelector('.toneHead>span'),val=card.querySelector('.toneValue span'),mode=card.querySelector('.toneMode')
+ let rgb=false,mean=0,ready=false
+ const bins=Array.from({length:4},()=>new Uint32Array(128))
+ function plot(){
+  const w=hist.clientWidth,h=hist.clientHeight
+  if(!w||!h)return
+  const scale=Math.max(2,Math.min(3,window.devicePixelRatio||1))
+  if(hist.width!==Math.round(w*scale)||hist.height!==Math.round(h*scale)){
+   hist.width=Math.round(w*scale);hist.height=Math.round(h*scale)
+  }
+  g.setTransform(scale,0,0,scale,0,0);g.clearRect(0,0,w,h)
+  if(!ready)return
+  const base=h-10
+  g.lineWidth=.65;g.strokeStyle='#ffffff36';g.setLineDash([3,5])
+  g.beginPath();g.moveTo(0,base*.56);g.lineTo(w,base*.56);g.stroke();g.setLineDash([])
+  for(let i=0;i<=32;i++){
+   g.fillStyle=i%4?'#ffffff38':'#ffffff75'
+   g.fillRect(1+(w-3)*i/32,h-1,.85,i%4?-3:-6)
+  }
+  const mark=1+(w-2)*mean/255
+  const heightOf=rgb?Math.log1p:Math.sqrt
+  const peak=heightOf(rgb?Math.max(1,...bins[1],...bins[2],...bins[3]):Math.max(1,...bins[0]))
+  for(const k of rgb?[1,2,3]:[0]){
+   const color=['#f2f4f6','#fb838c','#70ecab','#80b9ff'][k]
+   const y=i=>base-(base-4)*heightOf(bins[k][i])/peak
+   g.beginPath();g.moveTo(1,y(0))
+   for(let i=1;i<128;i++)g.lineTo(1+(w-2)*i/127,y(i))
+   g.strokeStyle=color;g.lineWidth=rgb ? .95 : 1.15;g.stroke()
+   g.lineTo(w-1,base);g.lineTo(1,base);g.closePath()
+   const fill=g.createLinearGradient(0,0,0,base)
+   fill.addColorStop(0,color+'35');fill.addColorStop(1,color+'02')
+   g.fillStyle=fill;g.fill()
+   if(!rgb){
+    const i=Math.min(126,Math.floor(mean*127/255)),v=y(i)+(y(i+1)-y(i))*(mean*127/255-i)
+    g.fillStyle='#74f4ac';g.fillRect(mark-.5,v,1,base-v+4)
+    g.beginPath();g.arc(mark,v,3,0,Math.PI*2);g.fill()
+    g.beginPath();g.roundRect(mark-5,h-7,10,4,2);g.fill()
+   }
+  }
+ }
+ function describe(){
+  label.textContent=rgb?'Histograma RGB':'Luminosidade média'
+  mode.firstChild.nodeValue=rgb?'Luz ':'RGB '
+  val.textContent=ready?(100*mean/255).toFixed(1).replace('.',','):'—'
+  card.title=rgb?'Mostrar luminosidade média':'Mostrar histograma RGB'
+  card.setAttribute('aria-label',(rgb?'Histograma RGB. ':'')+'Luminosidade média '+val.textContent+'%. '+card.title)
+ }
+ card.onclick=()=>{rgb=!rgb;describe();plot()}
+ describe()
+ new ResizeObserver(plot).observe(hist)
+ return data=>{
+  for(const a of bins)a.fill(0)
+  let sum=0,n=0
+  const step=4*Math.max(1,Math.floor(data.length/160000))
+  for(let i=0;i<data.length;i+=step){
+   if(!data[i+3])continue
+   const r=data[i],green=data[i+1],b=data[i+2],l=.2126*r+.7152*green+.0722*b
+   bins[0][l>>1]++;bins[1][r>>1]++;bins[2][green>>1]++;bins[3][b>>1]++
+   sum+=l;n++
+  }
+  ready=n>0;mean=n?sum/n:0;describe();plot()
+ }
+})()
+function drawHistogram({data}){tonalGraph(data)}
 function bounds(w,h,o){
  if(!o)return [0,0,w,h]
  const r=o.r||w/h,W=Math.max(1,Math.round(Math.min(w,h*r)/o.zoom)),H=Math.max(1,Math.round(Math.min(h,w/r)/o.zoom))
