@@ -135,7 +135,38 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  [[-6,8,-5],[-8,10,4],[-18,-12,1],[24,-51,-14],[-2,-16,-8],[-27,-26,-13],[0,-43,0],[3,-27,0]],-14,4],
  ['PRO 17','PRO ONE','Lisboa · sombras azul-noite, brancos de inverno e pele pêssego.',
  [4,39,117,202,250],[4,52,119,193,250],[8,65,134,206,253],[15,79,142,211,255],
- [[-5,4,-7],[-9,18,10],[-23,-34,-5],[12,-60,-8],[7,-11,1],[-22,-17,-10],[0,-51,0],[4,-33,0]],-19,4]
+ [[-5,4,-7],[-9,18,10],[-23,-34,-5],[12,-60,-8],[7,-11,1],[-22,-17,-10],[0,-51,0],[4,-33,0]],-19,4],
+ // Neo · um tratamento por referência
+ ['Neo 1','Neo','Escritório · concreto cinza, azul petróleo e pele discreta.',
+ [3,41,106,174,228],[3,57,122,188,243],[6,66,130,193,244],[8,72,133,197,251],
+ [[-5,-25,0],[-8,-23,4],[-14,-61,0],[20,-59,-9],[7,-15,-7],[-24,-8,-14],[0,-45,0],[5,-32,-5]],-28,1],
+ ['Neo 2','Neo','Retrato corporativo · cinzas suaves, pele rosada e luz difusa.',
+ [10,57,128,190,237],[4,59,123,194,248],[8,68,130,194,249],[10,70,133,199,254],
+ [[1,-9,1],[-9,9,9],[-15,-57,2],[20,-62,0],[6,-34,3],[-20,-33,5],[0,-45,0],[0,-35,0]],-29,2],
+ ['Neo 3','Neo','Bastidores · sombras marinho, verdes esmeralda e luz dourada.',
+ [0,42,134,214,255],[3,59,140,210,255],[5,68,132,197,251],[13,77,119,168,232],
+ [[-4,12,-3],[-4,7,5],[-17,-13,5],[27,9,-15],[-5,2,1],[-16,-12,-13],[0,-34,0],[0,-17,0]],-6,6],
+ ['Neo 4','Neo','Aquarela · luz de mel, marfim e verde sálvia.',
+ [5,50,124,199,248],[3,73,150,221,255],[8,64,132,201,248],[8,48,99,155,219],
+ [[7,-10,0],[4,6,6],[-7,-11,5],[-30,-35,-5],[-16,-45,-4],[-17,-46,-12],[0,-48,0],[0,-33,0]],-14,2],
+ ['Neo 5','Neo','Carro ao entardecer · grafite frio e céu pêssego pastel.',
+ [2,43,122,211,253],[4,57,132,226,255],[8,65,126,191,245],[11,75,129,169,230],
+ [[3,-24,0],[-5,-12,7],[-20,-42,4],[9,-65,0],[12,-40,-8],[-6,-21,-9],[0,-45,0],[0,-38,0]],-26,1],
+ ['Neo 6','Neo','Floresta · pinheiros intensos, preto profundo e asfalto neutro.',
+ [1,39,103,179,237],[2,61,124,190,248],[4,66,131,194,250],[2,59,126,195,252],
+ [[-4,5,-7],[-4,-9,3],[20,-13,-12],[-12,13,-23],[-7,-34,-6],[-13,-40,-6],[0,-49,0],[0,-32,0]],-15,3],
+ ['Neo 7','Neo','Montanha · sombras verde-petróleo, neblina fria e pele acobreada.',
+ [0,33,103,190,250],[1,48,116,189,254],[4,69,135,196,249],[4,70,137,202,252],
+ [[5,-4,0],[-9,16,8],[-13,-49,-5],[32,-50,-20],[-3,-23,-6],[-28,-36,-3],[0,-51,0],[0,-31,0]],-20,2],
+ ['Neo 8','Neo','Capacete · pretos azulados, pele em bronze e detalhes vermelhos.',
+ [0,32,112,205,253],[2,61,139,205,255],[3,59,121,190,249],[12,79,132,191,239],
+ [[4,32,-3],[-9,-8,3],[-19,-47,-4],[14,-66,-16],[9,-43,-8],[-3,-20,-16],[0,-48,0],[9,-24,-4]],-17,3],
+ ['Neo 9','Neo','Deserto · laranja queimado, sombras grafite e céu claro.',
+ [6,49,125,209,255],[3,66,143,210,254],[7,64,125,189,252],[9,65,112,178,251],
+ [[8,-7,0],[-1,25,-6],[-26,2,-6],[8,-66,-8],[7,-53,-5],[-11,-55,1],[0,-58,0],[0,-41,0]],-18,1],
+ ['Neo 10','Neo','Ponte · névoa ciano, sombras azul-noite e lanternas vivas.',
+ [1,37,92,169,239],[1,53,101,147,199],[4,65,133,204,250],[12,78,146,203,245],
+ [[-2,45,8],[-10,22,6],[-11,-37,1],[24,-58,-10],[0,-4,3],[-24,-17,-7],[0,-54,0],[8,-18,0]],-17,2]
 ]
 const lrStorage='okka.lightroom.v1'
 let importedLooks=[]
@@ -145,15 +176,16 @@ function registerLook(id,title,detail,look,keys){
  names[id]=title;styles[id]={look};cinemaInfo.set(id,detail);keys.push(id)
 }
 function isCam(key){return /^CAM \d{2}$/.test(names[key])}
-const proOneKeys=new Set()
+const specialCollections=new Map()
+const collectionTitles={season:'Okka Cinema 2026',cam:'CAM',proOne:'PRO ONE',neo:'Neo'}
 function lookCollection(key){
- if(proOneKeys.has(key))return 'proOne'
+ if(specialCollections.has(key))return specialCollections.get(key)
  return isCam(key)?'cam':'season'
 }
 function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
-  if(artist==='PRO ONE')proOneKeys.add(seasonKeys[i])
+  if(artist==='PRO ONE'||artist==='Neo')specialCollections.set(seasonKeys[i],artist==='Neo'?'neo':'proOne')
   if(name==='CAM 10')styles[seasonKeys[i]].filmGrain=10
  })
  for(const p of importedLooks)registerLook(p.id,p.title,p.title,p.look,lrKeys)
@@ -177,7 +209,7 @@ function xmpFor(i){
   return '<'+tag+'><rdf:Seq>'+look.curves[j].map((v,k)=>'<rdf:li>'+[0,64,128,191,255][k]+', '+v+'</rdf:li>').join('')+'</rdf:Seq></'+tag+'>'
  }).join('')
  return new Blob(['<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="'+rdf+'"><rdf:Description rdf:about="" xmlns:crs="'+crs+'" ',
- Object.entries(attrs).map(([k,v])=>'crs:'+k+'="'+v+'"').join(' '),'>',alt('Name',names[key]),alt('Group',lookCollection(key)==='proOne'?'PRO ONE':isCam(key)?'CAM':'Okka Cinema 2026'),curves,'</rdf:Description></rdf:RDF></x:xmpmeta>'],{type:'application/rdf+xml'})
+ Object.entries(attrs).map(([k,v])=>'crs:'+k+'="'+v+'"').join(' '),'>',alt('Name',names[key]),alt('Group',collectionTitles[lookCollection(key)]),curves,'</rdf:Description></rdf:RDF></x:xmpmeta>'],{type:'application/rdf+xml'})
 }
 function parseLook(xml,fileName){
  if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('XML inválido')
@@ -226,12 +258,12 @@ $('xmpImport').onclick=()=>{
  show('Importar presets XMP',`<div id="lrMenu"><button class="on" id="pickXmp">Escolher arquivos .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
  <p>Selecione um ou mais arquivos do dispositivo. O Okka aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
- <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option><option value="proOne">PRO ONE</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
+ <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option><option value="proOne">PRO ONE</option><option value="neo">Neo</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
  <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar coleção .zip</button></div>
  <small>Interpretações originais do Okka. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
  const group=$('lrGroup')
- group.value=['cam','proOne','season'].includes(activeFolder)?activeFolder:lookCollection(current.s.preset)
+ group.value=Object.hasOwn(collectionTitles,activeFolder)?activeFolder:lookCollection(current.s.preset)
  const selected=()=>Number(list.value)
  list.onchange=()=>{$('lrNote').textContent=cinemaInfo.get(seasonKeys[selected()])}
  group.onchange=()=>{
@@ -247,7 +279,7 @@ $('xmpImport').onclick=()=>{
  group.onchange()
  $('lrOne').onclick=()=>download(xmpFor(selected()),names[seasonKeys[selected()]]+'.xmp')
  $('lrZip').onclick=async()=>{
-  const zip=archive(),file=group.value==='proOne'?'PRO ONE.zip':group.value==='cam'?'CAM.zip':'Okka-Cinema-2026.zip'
+  const zip=archive(),file=group.value==='season'?'Okka-Cinema-2026.zip':collectionTitles[group.value]+'.zip'
   for(const i of Array.from(list.options,o=>Number(o.value)))await zip.add(names[seasonKeys[i]]+'.xmp',xmpFor(i))
   download(zip.finish(),file)
  }
