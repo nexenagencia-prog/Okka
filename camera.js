@@ -5,65 +5,15 @@
   const b=document.createElement('button')
   b.title='Câmera';b.setAttribute('aria-label',b.title);b.innerHTML=icon
   b.onclick=openCamera
-  anchor.after(b)
+  if(anchor.id==='projects')anchor.before(b)
+  else anchor.after(b)
  }
 
- // Compile the editor's color transform once per change. Spatial effects stay
- // in the full-resolution editor and never operate on the RGB cube.
- function renderer(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,desynchronized:true})
-  if(!gl)return null
-  const program=gl.createProgram()
-  function shader(type,code){
-   const sh=gl.createShader(type)
-   gl.shaderSource(sh,'#version 300 es\n'+code);gl.compileShader(sh)
-   gl.attachShader(program,sh);gl.deleteShader(sh)
-  }
-  shader(gl.VERTEX_SHADER,`
-   out vec2 uv;
-   void main(){
-    vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
-    uv=vec2(p.x,1.-p.y);
-    gl_Position=vec4(2.*p-1.,0.,1.);
-   }`)
-  shader(gl.FRAGMENT_SHADER,`
-   precision highp float;
-   in vec2 uv;
-   uniform sampler2D camera;
-   uniform highp sampler3D colors;
-   uniform float vignette;
-   out vec4 pixel;
-   void main(){
-    vec3 rgb=texture(camera,uv).rgb;
-    vec2 p=2.*uv-1.;
-    float shade=clamp((dot(p,p)-.25)*.58,0.,1.)*vignette;
-    pixel=vec4(texture(colors,(rgb*32.+.5)/33.).rgb-shade,1.);
-   }`)
-  gl.linkProgram(program)
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))return null
-  gl.useProgram(program)
-  function texture(unit,type,name){
-   gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(type,gl.createTexture())
-   gl.texParameteri(type,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
-   gl.texParameteri(type,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-   gl.uniform1i(gl.getUniformLocation(program,name),unit)
-  }
-  texture(1,gl.TEXTURE_3D,'colors');texture(0,gl.TEXTURE_2D,'camera')
-  const shade=gl.getUniformLocation(program,'vignette')
-  return {
-   update(pic,v){
-    gl.activeTexture(gl.TEXTURE1)
-    gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,33,33,33,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pic.data.buffer))
-    gl.uniform1f(shade,v/255)
-    gl.activeTexture(gl.TEXTURE0)
-   },
-   draw(video){
-    gl.viewport(0,0,canvas.width,canvas.height)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video)
-    gl.drawArrays(gl.TRIANGLES,0,3)
-   },
-   dispose(){gl.getExtension('WEBGL_lose_context')?.loseContext()}
-  }
+ // Split only independent pixel operations. Spatial filters, grain and
+ // scene-dependent color transfers need the complete frame.
+ function independent(s,ref){
+  const local=p=>!p||!['sharp','texture','clarity','haze','vignette','radial','gradient','brush','spots','retouch','skyMask','glare','zones','portrait','protect','skin'].some(k=>p[k])
+  return !ref?.curves&&!ref?.filmGrain&&local(s)&&local(ref?.look)
  }
 
  function openCamera(){
@@ -110,7 +60,7 @@
    </style>
    <main>
     <header><button id="exit">‹ Voltar</button><strong>NEO1</strong><button id="swap" disabled>Trocar câmera</button></header>
-    <figure><video muted playsinline></video><canvas hidden></canvas><canvas id="fallback" hidden></canvas><section><span role="status"></span><button id="retry" hidden>Tentar novamente</button></section><div id="notice" role="status"></div></figure>
+    <figure><video muted playsinline></video><canvas hidden></canvas><section><span role="status"></span><button id="retry" hidden>Tentar novamente</button></section><div id="notice" role="status"></div></figure>
     <aside><nav><button id="presets">Presets</button><button id="settings">Ajustes</button></nav>
     <article id="looks"><select aria-label="Pasta de presets"></select><div></div></article>
     <article id="controls" hidden><button id="auto">Automático</button><div id="light"></div><div id="hardware"></div></article></aside>
@@ -121,7 +71,7 @@
   const groups=new Map([['CAM',presetKeys('cam')],['Outros presets',presetKeys('*').filter(k=>k!=='Original'&&!catalog.folders.some(f=>f.id===presetFolder(k)))]])
   for(const f of catalog.folders)groups.set(f.name+' · pessoais',presetKeys(f.id))
   for(const [name,keys] of groups)if(keys.length)folder.add(new Option(name,name))
-  let selected='Original',settings=clean(),stream,worker,frame,gpu,capture,photoOptions,epoch=0,devices=[],deviceId,revision=0
+  let selected='Original',settings=clean(),stream,frame,capture,photoOptions,epoch=0,devices=[],deviceId,revision=0
   function tab(looks){
    q('#looks').hidden=!looks;q('#controls').hidden=looks
    q('#presets').setAttribute('aria-pressed',looks);q('#settings').setAttribute('aria-pressed',!looks)
@@ -184,14 +134,15 @@
    }
    q('#auto').setAttribute('aria-pressed',actual.exposureMode!=='manual')
   }
+  const workers=[]
   function cancelPreview(){
    if(video.cancelVideoFrameCallback)video.cancelVideoFrameCallback(frame)
    else cancelAnimationFrame(frame)
-   worker?.terminate()
+   for(const worker of workers.splice(0))worker.terminate()
   }
   function stop(){
    epoch++;cancelPreview();capture=photoOptions=null
-   view.hidden=q('#fallback').hidden=true
+   view.hidden=true
    stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;snap.disabled=true
   }
   function status(msg,retry=false){
@@ -249,33 +200,44 @@
      devices=list.filter(d=>d.kind==='videoinput'&&d.deviceId)
      q('#swap').disabled=devices.length<2
     }).catch(()=>{})
-    if(gpu===undefined)gpu=renderer(view)
-    view.onwebglcontextlost=()=>{if(token===epoch){gpu=null;start(deviceId)}}
-    worker=new Worker('engine.js')
-    worker.onerror=()=>{if(token===epoch)fail('Falha na prévia. Tente novamente.')}
-    let sent=-1,processing=false,ready=false,last=-1,limit=1280,elapsed=0,samples=0
-    const output=q('#fallback'),cpu=output.getContext('2d')
-    const scaled=document.createElement('canvas'),scale=scaled.getContext('2d',{alpha:false})
-    function compile(){
-     const s=structuredClone(settings),ref=structuredClone(styles[s.preset])
-     const v=(s.vignette||0)+(ref?.look?.vignette||0)*s.mix/100
-     for(const p of [s,ref?.look])if(p){
-      // grade multiplies these values even when disabled. Undefined makes RGB NaN.
-      p.vignette=0;p.sharp=0
-      for(const key of ['texture','clarity','haze','radial','gradient','brush','spots','retouch','skyMask','glare','zones','portrait','protect','skin'])delete p[key]
+    const output=view.getContext('2d',{alpha:false})
+    const lanes=Math.min(4,Math.max(1,(navigator.hardwareConcurrency||3)-1))
+    let processing=false,last=-1,limit=864,fastFrames=0
+    function renderFrame(w,h){
+     const version=revision,ref=styles[settings.preset]
+     const k=Math.min(1,limit/Math.max(w,h))
+     const width=Math.max(1,Math.round(w*k)),height=Math.max(1,Math.round(h*k))
+     const started=performance.now()
+     if(buffer.width!==width||buffer.height!==height){buffer.width=width;buffer.height=height}
+     ctx.drawImage(video,0,0,width,height)
+     const raw=ctx.getImageData(0,0,width,height)
+     const ev=settings.auto?meter(raw.data):0
+     const count=independent(settings,ref)?Math.min(lanes,height):1
+     let remaining=count
+     processing=true
+     for(let i=0;i<count;i++){
+      const worker=workers[i]??=new Worker('engine.js')
+      const top=Math.floor(i*height/count),end=Math.floor((i+1)*height/count)
+      const pic=count===1?raw:new ImageData(raw.data.slice(top*width*4,end*width*4),width)
+      worker.onerror=()=>{if(token===epoch)fail('Falha na prévia. Tente novamente.')}
+      worker.onmessage=({data})=>{
+       if(token!==epoch)return
+       if(count>1)raw.data.set(data.data,top*width*4)
+       if(--remaining)return
+       processing=false
+       if(version!==revision)return
+       if(view.width!==width||view.height!==height){view.width=width;view.height=height}
+       output.putImageData(count===1?data:raw,0,0)
+       view.hidden=false
+       // One frame at a time. Adapt preview size only, never the preset.
+       const duration=performance.now()-started
+       if(duration>55){limit=Math.max(480,limit-96);fastFrames=0}
+       else if(duration<26){
+        if(++fastFrames>=8){limit=Math.min(1440,limit+96);fastFrames=0}
+       }else fastFrames=0
+      }
+      worker.postMessage({pic,s:settings,ref,ev},[pic.data.buffer])
      }
-     if(ref)delete ref.filmGrain
-     const pic=new ImageData(1089,33),d=pic.data
-     for(let i=0,j=0;i<d.length;i+=4,j++){
-      d[i]=j%33*255/32;d[i+1]=(Math.floor(j/33)%33)*255/32;d[i+2]=Math.floor(j/1089)*255/32;d[i+3]=255
-     }
-     processing=true;sent=revision
-     worker.onmessage=e=>{
-      if(token!==epoch)return
-      processing=false
-      if(sent===revision){gpu.update(e.data,v);ready=true}
-     }
-     worker.postMessage({pic,s,ref,ev:0},[d.buffer])
     }
     function schedule(){
      frame=video.requestVideoFrameCallback?video.requestVideoFrameCallback(preview):requestAnimationFrame(preview)
@@ -289,47 +251,9 @@
      last=time
      if(snap.disabled){status('');snap.disabled=false}
      if(selected==='Original'&&!['exposure','light','contrast','high','shadow','temp','sat'].some(key=>settings[key])){
-      view.hidden=output.hidden=true;return
+      view.hidden=true;return
      }
-     const w=video.videoWidth,h=video.videoHeight
-     const fast=gpu&&!styles[settings.preset]?.curves&&!settings.auto
-     if(fast){
-      if(!processing&&sent!==revision)compile()
-      if(!ready)return
-      const k=Math.min(1,limit/Math.max(w,h))
-      const width=Math.round(w*k),height=Math.round(h*k)
-      if(view.width!==width||view.height!==height){view.width=width;view.height=height}
-      if(k<.7){
-       if(scaled.width!==width||scaled.height!==height){scaled.width=width;scaled.height=height}
-       scale.drawImage(video,0,0,width,height)
-       gpu.draw(scaled)
-      }else gpu.draw(video)
-      view.hidden=false;output.hidden=true
-      if(meta&&meta.processingDuration!=null){
-       elapsed+=performance.now()-now
-       if(++samples===12){
-        if(elapsed>160)limit=Math.max(640,limit-320)
-        elapsed=samples=0
-       }
-      }
-     }else if(!processing){
-      // Fallback: never queue frames, and skip metering for manual looks.
-      const k=Math.min(1,limit/2/Math.max(w,h))
-      const width=Math.round(w*k),height=Math.round(h*k)
-      if(buffer.width!==width||buffer.height!==height){buffer.width=width;buffer.height=height}
-      ctx.drawImage(video,0,0,width,height)
-      const pic=ctx.getImageData(0,0,width,height),started=performance.now()
-      processing=true;sent=revision
-      worker.onmessage=e=>{
-       if(token!==epoch)return
-       processing=false
-       if(sent!==revision)return
-       if(performance.now()-started>42)limit=Math.max(640,limit-160)
-       if(output.width!==width||output.height!==height){output.width=width;output.height=height}
-       cpu.putImageData(e.data,0,0);output.hidden=false;view.hidden=true
-      }
-      worker.postMessage({pic,s:settings,ref:styles[settings.preset],ev:settings.auto?meter(pic.data):0},[pic.data.buffer])
-     }
+     if(!processing)renderFrame(video.videoWidth,video.videoHeight)
     }
     schedule()
    }catch(e){
@@ -339,7 +263,7 @@
   q('#swap').onclick=()=>start(devices[(devices.findIndex(d=>d.deviceId===deviceId)+1)%devices.length].deviceId)
   q('#retry').onclick=()=>start()
   q('#auto').onclick=()=>{if(stream?.active){resetLight();start(deviceId)}}
-  function close(){stop();gpu?.dispose();dialog.close();dialog.remove();document.removeEventListener('visibilitychange',visibility)}
+  function close(){stop();dialog.close();dialog.remove();document.removeEventListener('visibilitychange',visibility)}
   function visibility(){if(document.hidden&&stream?.active)close()}
   document.addEventListener('visibilitychange',visibility)
   dialog.onkeydown=e=>e.stopPropagation()

@@ -274,7 +274,7 @@ sideEdit.title='Mudar posição dos ajustes'
    main.style.setProperty('--sheetHeight',(tool?panel.offsetHeight+6:0)+'px')
    return
   }
-  place(bar,barPos||{x:8,y:innerHeight*.46-bar.offsetHeight/2})
+  place(bar,barPos||{x:8,y:innerHeight*.5-bar.offsetHeight/2})
   if(tool){
    const r=bar.getBoundingClientRect()
    const row=bar.classList.contains('rowTools')

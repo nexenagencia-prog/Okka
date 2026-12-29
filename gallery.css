@@ -474,3 +474,14 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
  & :focus-visible{outline:1px solid #ffffff70;outline-offset:-2px}
  @media(pointer:coarse){& article button:not(.on){min-height:44px} & #moveNew input{font-size:16px}}
 }
+
+@media(min-width:821px) and (min-height:560px){
+ main:not(.wide,.focused,.touchStudio) nav #tools{margin-top:clamp(14px,3dvh,32px)}
+}
+@media(min-height:560px){
+ #touchTools.enabled.attached:not(.phone){padding-top:clamp(20px,3.7dvh,38px)}
+}
+@media(max-width:820px){
+ main:not(.wide,.focused,.touchStudio) nav #tools{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+ main:not(.wide,.focused,.touchStudio) nav #tools button{min-width:0;width:100%}
+}
