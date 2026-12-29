@@ -59,9 +59,11 @@ function fillLooks(){
  stopLooks()
  looksFrame=0
  if(sideLooks.hidden||!pic||!baseCanvas)return
- const prev=sideLooks.scrollTop,offset=sideLooks.scrollLeft
  const source=baseCanvas,photo=current,angle=current.s.angle
- const keys=[...new Set(['Original',...customNames().reverse(),...Array.from(recipes.keys()).reverse(),'1B','1C',...cinemaInfo.keys(),...lrKeys,...seasonKeys])]
+ const cam=activeFolder==='cam'
+ const keys=cam?seasonKeys.filter(isCam):[...new Set(['Original',...customNames().reverse(),...Array.from(recipes.keys()).reverse(),'1B','1C',...cinemaInfo.keys(),...lrKeys,...seasonKeys])].filter(key=>!isCam(key))
+ if(sideLooks.dataset.cam!==String(cam)){sideLooks.scrollTop=sideLooks.scrollLeft=0;sideLooks.dataset.cam=String(cam)}
+ const prev=sideLooks.scrollTop,offset=sideLooks.scrollLeft
  sideLooks.replaceChildren()
  const pending=new Set()
  for(const n of keys){
@@ -123,4 +125,7 @@ function fillLooks(){
 function markActive(){for(const b of sideLooks.children)b.setAttribute('aria-pressed',b.dataset.key===current.s.preset)}
 new MutationObserver(()=>{if(!sideLooks.hidden)fillLooks()}).observe(canvas,{attributes:true,attributeFilter:['width']})
 new MutationObserver(()=>{if(!sideLooks.hidden)markActive()}).observe($('quick'),{attributes:true,subtree:true,attributeFilter:['aria-pressed']})
+new MutationObserver(()=>{
+ if(!sideLooks.hidden&&sideLooks.dataset.cam!==String(activeFolder==='cam'))fillLooks()
+}).observe($('quick'),{attributes:true,attributeFilter:['data-items']})
 switchPane(false)

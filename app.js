@@ -672,7 +672,7 @@ function renderPresets(){
  const folder=activeFolder
  const keys=['Original','1B','1C']
  if(expanded){
-  if(folder==='*')keys.push(...lrKeys.slice().reverse(),...seasonKeys,...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
+  if(folder==='*')keys.push(...lrKeys.slice().reverse(),...seasonKeys.filter(key=>!isCam(key)),...Array.from(cinemaInfo.keys()).filter(k=>!styles[k].look))
   else {
    keys.length=0
    if(folder==='neo08')keys.push(...cinema08.map(row=>row[0]))
