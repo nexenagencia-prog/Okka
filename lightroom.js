@@ -32,7 +32,37 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  [[5,3,0],[-9,13,2],[-27,-6,-5],[-40,-49,-16],[0,-17,-4],[-8,-28,-14],[0,-45,0],[0,-25,0]],-9,9],
  ['CAM 01','casal.rec','Retrato em luz natural, pele dourada, verdes oliva e brancos cremosos.',
  [4,54,124,193,251],[1,67,138,201,255],[1,63,128,191,252],[0,52,108,169,240],
- [[3,-2,-3],[1,-14,3],[2,-15,-8],[-30,-3,-19],[-18,-32,-8],[-9,-36,-5],[0,-25,0],[6,-15,0]],-4,2]
+ [[3,-2,-3],[1,-14,3],[2,-15,-8],[-30,-3,-19],[-18,-32,-8],[-9,-36,-5],[0,-25,0],[6,-15,0]],-4,2],
+ ['CAM 02','casal.rec','Piscina em Bali · água turquesa, folhagem intensa e sombras profundas.',
+ [1,44,125,205,255],[0,53,122,194,255],[3,68,132,193,255],[5,68,130,191,253],
+ [[2,-14,0],[-2,-21,2],[2,-10,-3],[3,8,-11],[-6,20,8],[-27,9,5],[0,-32,0],[0,-25,0]],-2,6],
+ ['CAM 03','casal.rec','Dunas · céu azul pastel, areia clara e pele bronzeada.',
+ [2,58,137,204,254],[0,59,128,196,255],[1,65,131,193,251],[9,74,137,189,240],
+ [[3,1,2],[-4,6,2],[-9,-41,7],[-15,-47,3],[3,-42,10],[-23,-44,21],[0,-40,0],[0,-33,0]],-6,3],
+ ['CAM 04','casal.rec','Retrato em Xi’an · fundo cinza, sombras azul-marinho e pele acobreada.',
+ [3,47,121,191,236],[0,62,130,194,255],[1,63,126,192,254],[7,74,131,188,243],
+ [[2,1,-1],[-7,13,1],[-14,-59,0],[-10,-78,-7],[8,-73,-3],[-4,-62,-9],[0,-65,0],[5,-48,0]],-10,0],
+ ['CAM 05','casal.rec','Interiores · cinzas de aço, luz fria e tons de pele suaves.',
+ [3,55,116,181,249],[0,54,118,185,255],[2,65,131,194,252],[9,77,140,196,243],
+ [[-2,-13,0],[-7,-28,1],[-8,-52,2],[14,-33,-6],[7,-40,-4],[-9,-39,-6],[0,-44,0],[0,-29,0]],-16,-4],
+ ['CAM 06','casal.rec','Hong Kong · azul-petróleo nas sombras, luz âmbar e névoa esverdeada.',
+ [2,48,112,182,247],[0,43,114,198,255],[2,74,139,202,250],[9,82,135,169,209],
+ [[6,10,1],[-3,15,6],[-11,-20,1],[15,-49,-2],[-5,-23,-6],[-28,-27,-8],[0,-49,0],[5,-36,-3]],-5,4],
+ ['CAM 07','casal.rec','Contraluz em Oslo · pretos recortados, azul profundo e luz quase branca.',
+ [0,29,125,222,255],[0,49,120,195,255],[0,61,127,194,255],[2,83,142,186,251],
+ [[0,-43,0],[0,-42,0],[0,-60,4],[0,-76,-6],[14,-37,-13],[0,-8,-12],[0,-54,0],[0,-54,0]],-22,-7],
+ ['CAM 08','casal.rec','Moda em Oslo · marfim ensolarado, céu azul acinzentado e preto denso.',
+ [0,50,139,212,255],[1,64,137,202,255],[1,66,132,193,249],[5,70,123,176,231],
+ [[1,15,-2],[1,-6,4],[-8,-38,8],[-12,-56,0],[-5,-48,0],[-26,-46,-2],[0,-52,0],[0,-29,0]],-7,3],
+ ['CAM 09','casal.rec','Ribeira · sombras verde-mar, fachadas de terracota e céu dourado.',
+ [6,54,119,189,246],[0,54,126,203,255],[4,71,139,199,248],[6,72,118,157,203],
+ [[8,-2,-2],[-4,9,-1],[-6,-12,4],[-19,-40,-7],[-12,-38,-5],[-39,-44,3],[0,-50,0],[8,-41,0]],-8,2],
+ ['CAM 10','casal.rec','Estúdio · sombras índigo, luz pêssego e grão fino.',
+ [2,43,117,201,248],[1,62,139,212,255],[1,58,122,185,236],[9,82,144,183,221],
+ [[1,15,-2],[-6,8,3],[-16,-40,0],[5,-69,-6],[17,-42,-8],[-2,-13,-8],[0,-31,-3],[4,-24,0]],-6,3],
+ ['CAM 11','casal.rec','São Paulo · pele rosada, verdes suaves e reflexos ciano na cidade.',
+ [3,59,143,211,255],[0,56,125,197,255],[1,67,133,193,249],[7,76,137,191,240],
+ [[-3,1,1],[-9,-12,9],[-3,-43,4],[17,-43,-8],[2,-29,-2],[-20,-39,2],[0,-38,0],[0,-12,1]],-9,5]
 ]
 const lrStorage='okka.lightroom.v1'
 let importedLooks=[]
@@ -44,6 +74,7 @@ function registerLook(id,title,detail,look,keys){
 function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
+  if(name==='CAM 10')styles[seasonKeys[i]].filmGrain=10
  })
  for(const p of importedLooks)registerLook(p.id,p.title,p.title,p.look,lrKeys)
 }
@@ -56,6 +87,7 @@ function xmpFor(i){
   SupportsAmount:'False',SupportsColor:'True',SupportsMonochrome:'False',SupportsHighDynamicRange:'True',
   SupportsNormalDynamicRange:'True',SupportsSceneReferred:'True',SupportsOutputReferred:'True',
   Version:'15.0',ProcessVersion:'11.0',HasSettings:'True',Saturation:look.sat,Vibrance:look.vib,ToneCurveName2012:'Custom'}
+ if(styles[key].filmGrain)attrs.GrainAmount=styles[key].filmGrain
  lrBands.forEach((band,k)=>lrAxes.forEach((axis,j)=>{
   attrs[axis+'Adjustment'+band]=Math.round(look.mixer[k][j]/(j?1:.45))
  }))
