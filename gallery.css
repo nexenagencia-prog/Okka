@@ -226,3 +226,77 @@ dialog.exportChoices::backdrop{background:#08080830}
 #modal #destFolder[hidden]{display:none}
 #modal article>.chooseValue{justify-content:space-between;display:flex;align-items:center}
 .exportChoices button:focus:not(:focus-visible){outline:none}
+
+/* Folder navigation and client proofs */
+main nav #tools #projects,main nav #tools #spaceBtn{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;gap:2px;width:42px;height:44px;color:var(--ink);background:transparent;border:0;border-radius:7px}
+main nav #tools #spaceBtn span{font-size:10px;letter-spacing:0}
+main nav #tools :is(#projects,#spaceBtn) svg{width:20px;height:20px}
+main nav #tools #spaceBtn{margin-bottom:7px}
+main nav #tools #spaceBtn svg{fill:var(--line)}
+main nav #tools{min-height:0;overflow:auto;scrollbar-width:none}
+#gallery .gHead{gap:8px;padding:10px 4%;flex-wrap:wrap}
+#gallery #gBack{gap:6px;white-space:nowrap;padding-right:10px;border-radius:6px;color:#d5d5d9}
+#gallery #gBack svg{width:16px}
+#gallery .gHead strong{font-size:18px}
+#gallery #goSpace{order:-1}
+#gallery #gBack,#gallery .gHead strong{order:-2}
+#gallery button.on{background:#f0f0f2;color:#161618;font-weight:550}
+#gallery button:disabled{opacity:.45;cursor:default}
+#gallery .albumTools,.spaceTop,.proofNav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}
+#gallery .albumTools select{min-width:0;max-width:100%;margin-right:auto;flex:1}
+#gallery select option{color:#eee;background:#242426}
+#gallery .photoGrid button[aria-pressed]{position:relative}
+#gallery .photoGrid button[aria-pressed]:before{content:'';position:absolute;top:10px;left:10px;width:25px;height:25px;display:grid;place-items:center;background:#15151899;border:1px solid #fffd;border-radius:50%;z-index:1}
+#gallery .photoGrid button[aria-pressed=true]:before{content:'✓';background:#fff;color:#111}
+#gallery .photoGrid button[aria-pressed=true] span{outline:2px solid white;outline-offset:-2px}
+#spaceView{margin:22px auto 60px;width:92%;max-width:1150px}
+#spaceView h2{font-size:21px;font-weight:500;letter-spacing:-.6px;margin:0}
+#spaceView p,#proofStatus{color:#bdbdc3;font-size:13px;line-height:1.45;margin:5px 0}
+#spaceView .spaceTop{justify-content:space-between}
+#spaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(225px,100%),1fr));gap:12px;margin-top:24px}
+#gallery #spaces button{display:grid;gap:10px;justify-content:start;text-align:left;min-height:122px;padding:20px;overflow-wrap:anywhere}
+#spaces button span{font-size:17px}
+#spaces button small{color:#bbb;font-size:12px}
+#gallery #spaceCreate,#proofSettings{display:grid;gap:16px;padding:20px;background:#1d1d20;border:1px solid #ffffff10;border-radius:14px}
+#spaceCreate{max-width:440px;margin:7vh auto}
+#spaceView label{display:grid;gap:8px;font-size:13px;min-width:0}
+#spaceView label.markSwitch{display:flex;align-items:center}
+#gallery #proofMark{margin:0;min-height:0;width:17px;height:17px;accent-color:white}
+#proofLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);gap:18px;align-items:start}
+#proofStage{height:65dvh;background:#0d0d0f;border-radius:10px;overflow:hidden}
+#proofStage canvas{display:block;width:100%;height:100%;object-fit:contain}
+#proofLayout>div{position:sticky;top:78px}
+#proofSettings{min-width:0;gap:13px}
+#proofSettings #proofLogo{max-width:100%;width:100%;font-size:12px}
+#proofSliders{display:grid;gap:14px}
+#proofSliders[inert]{opacity:.45}
+#proofSliders output{float:right;font-variant-numeric:tabular-nums}
+#gallery #proofSliders input{width:100%;accent-color:white;min-height:26px;height:26px;padding:0;margin:0;border:none;cursor:pointer;background:linear-gradient(to right,#ddd var(--p),#555 var(--p)) center/100% 2px no-repeat}
+#gallery #proofSliders input::-webkit-slider-thumb{background:#fff;width:13px;height:13px;border-radius:50%;appearance:none;margin:0}
+#gallery #proofDelete{background:none;border:none;color:#e5b4b4}
+#proofDrop{margin-left:auto}
+#gallery .proofNav button{font-size:14px}
+#gallery .proofNav #proofDrop{font-size:12px}
+@media(max-width:820px){
+ main nav #tools #spaceBtn{margin-bottom:0}
+ main nav #tools button{flex:1;min-width:36px}
+ #gallery .gHead{gap:5px;padding:7px 3%}
+ #gallery .gHead strong{font-size:16px;flex:1;min-width:48px}
+ #gallery .gHead button,#gallery .albumTools button{font-size:12px;padding-inline:8px}
+ #gallery #gBack{padding-inline:0 5px}
+ #gallery .albumTools select{flex-basis:100%}
+ #proofLayout{grid-template-columns:minmax(0,1fr);gap:6px}
+ #proofStage{height:34dvh}
+ #proofLayout>div{position:static}
+ #proofSettings{padding:14px}
+ #spaceView{margin-top:12px}
+}
+@media(max-width:540px){
+ #gallery .gHead:has(#gNew:not([hidden])) strong{flex-basis:calc(100% - 105px)}
+ #gallery .gHead:has(#gNew:not([hidden])) #goSpace{margin-right:auto}
+ #gallery #spaceCreate{margin:20px auto;padding:14px}
+ #gallery #spaceCreate input,#gallery #spaceCreate select{min-width:0;width:100%}
+ #gallery .albumTools{gap:6px}
+}
+
+#gallery #gFolders + .gSummary{margin-top:28px;border-top:1px solid #ffffff14;padding-top:20px}
