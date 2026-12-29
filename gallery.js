@@ -15,7 +15,16 @@ const quick=document.createElement('dialog')
 quick.id='projectMenu';quick.setAttribute('aria-label','Pastas e projetos')
 quick.innerHTML='<header><strong>Pastas</strong><button aria-label="Fechar">×</button></header><input type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><section></section><small>Marque o círculo para validar o projeto.</small><footer><button id="newProject">＋ Novo projeto</button><button id="validated">Projetos validados</button></footer>'
 document.body.append(quick)
-quick.querySelector('header').insertBefore($('projects'),quick.querySelector('header button'))
+const galleryBtn=$('projects')
+galleryBtn.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>Galeria</span>'
+galleryBtn.title='Galeria'
+$('tools').prepend(galleryBtn)
+const chooser=button(paneSwitch,'',openQuick)
+chooser.id='chooseGallery'
+chooser.setAttribute('aria-haspopup','dialog')
+chooser.innerHTML='<span>Escolher galeria</span><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>'
+chooser.firstChild.after($('folderName'))
+let anchor=chooser
 $('projects').onclick=()=>{quick.close();openGallery(false)}
 const settings=button(paneSwitch,'',openQuick)
 settings.id='projectSettings';settings.title='Configurações de pastas'
@@ -25,7 +34,7 @@ const search=quick.querySelector('input'),rows=quick.querySelector('section')
 let projectsList=[],validatedOnly=false
 function positionQuick(){
  if(!quick.open)return
- const r=settings.getBoundingClientRect()
+ const r=anchor.getBoundingClientRect()
  quick.style.left=Math.max(8,Math.min(innerWidth-quick.offsetWidth-8,r.right-quick.offsetWidth))+'px'
  quick.style.top=Math.max(8,r.bottom+6+quick.offsetHeight<=innerHeight-8?r.bottom+6:r.top-6-quick.offsetHeight)+'px'
 }
@@ -36,13 +45,13 @@ quick.onclick=e=>{if(e.target===quick){
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)quick.close()
 }}
 quick.onkeydown=e=>e.stopPropagation()
-quick.onclose=()=>settings.setAttribute('aria-expanded','false')
+quick.onclose=()=>anchor.setAttribute('aria-expanded','false')
 quick.oncancel=e=>{if(quick.inert)e.preventDefault()}
 function isValidated(p){try{return localStorage.getItem('neo1.validated.'+p.id)==='1'}catch{return false}}
 function drawQuick(){
  rows.replaceChildren()
  $('validated').textContent=validatedOnly?'Todas as pastas':'Projetos validados'
- quick.querySelector('strong').textContent=validatedOnly?'Validados':'Pastas'
+ quick.querySelector('strong').textContent=validatedOnly?'Validados':'Escolher galeria'
  for(const p of projectsList){
   const checked=isValidated(p)
   if((validatedOnly&&!checked)||!norm(p.name).includes(norm(search.value)))continue
@@ -69,11 +78,12 @@ function drawQuick(){
 search.oninput=drawQuick
 $('validated').onclick=()=>{validatedOnly=!validatedOnly;search.value='';drawQuick()}
 $('newProject').onclick=()=>{quick.close();closeCollection();switchPane(false);importFiles()}
-async function openQuick(){
+async function openQuick(e){
  if(quick.open||quick.inert)return
  if($('rt')?.open&&$('rt').classList.contains('sideRetouch'))$('rt').finishEditing()
+ anchor=e.currentTarget
  validatedOnly=false;search.value='';projectsList=[]
- rows.textContent='Carregando…';quick.showModal();settings.setAttribute('aria-expanded','true');positionQuick()
+ rows.textContent='Carregando…';quick.showModal();anchor.setAttribute('aria-expanded','true');positionQuick()
  try{
   projectsList=(await read('projects')).sort((a,b)=>b.updated-a.updated)
   drawQuick()
