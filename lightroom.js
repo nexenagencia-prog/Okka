@@ -114,7 +114,28 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  [[5,-12,0],[-3,-7,6],[-9,-13,-3],[-34,-32,-13],[-8,-33,5],[-26,-42,6],[0,-49,0],[0,-40,0]],-19,3],
  ['PRO 10','PRO ONE','Contraluz · floresta verde-musgo e altas luzes amarelo-palha.',
  [4,43,120,210,255],[2,65,144,218,255],[6,69,142,215,252],[6,58,103,166,217],
- [[8,-15,0],[9,-6,4],[1,6,7],[-22,-17,-13],[-21,-49,-9],[-29,-59,2],[0,-55,0],[0,-46,0]],-17,1]
+ [[8,-15,0],[9,-6,4],[1,6,7],[-22,-17,-13],[-21,-49,-9],[-29,-59,2],[0,-55,0],[0,-46,0]],-17,1],
+ ['PRO 11','PRO ONE','Lago · sol âmbar, verdes oliva e água em sombras profundas.',
+ [2,32,102,194,255],[2,71,155,239,255],[6,67,137,208,250],[3,34,72,126,222],
+ [[8,-7,0],[8,15,7],[-6,19,3],[-29,-18,-21],[-12,-33,-22],[-34,-51,-19],[0,-60,0],[0,-43,0]],-9,4],
+ ['PRO 12','PRO ONE','Pesca · contraluz de mel, folhagem escura e azuis petróleo.',
+ [6,47,121,205,253],[5,70,148,220,255],[6,65,133,201,246],[4,53,102,165,217],
+ [[6,-12,0],[3,5,6],[-9,-4,7],[-24,-29,-12],[-2,1,-6],[-20,19,-11],[0,-47,0],[0,-35,0]],-13,5],
+ ['PRO 13','PRO ONE','Estrada · pele bronzeada, verdes fechados e luz de areia.',
+ [5,43,107,178,240],[2,71,148,210,255],[9,63,123,184,238],[15,61,106,167,219],
+ [[3,-5,2],[-5,14,6],[-19,-31,-3],[-9,-49,-20],[2,-48,-9],[-16,-51,-12],[0,-51,0],[4,-32,0]],-17,2],
+ ['PRO 14','PRO ONE','Dunas ao entardecer · silhuetas frias, sombras castanhas e nuvens de cobre.',
+ [4,36,92,162,232],[2,74,146,214,255],[7,64,125,188,240],[12,55,102,155,201],
+ [[6,-19,-3],[2,14,1],[-23,-24,-7],[-32,-57,-15],[-8,-66,-8],[-16,-67,-18],[0,-59,0],[0,-52,0]],-27,0],
+ ['PRO 15','PRO ONE','Praia · capim dourado, tons de camurça e céu marfim.',
+ [6,45,118,198,248],[2,72,150,217,253],[9,65,127,194,244],[13,55,104,172,233],
+ [[5,-14,0],[-3,6,5],[-25,-23,-4],[-34,-46,-7],[-7,-55,4],[-12,-57,3],[0,-54,0],[0,-42,0]],-24,2],
+ ['PRO 16','PRO ONE','Veneza · reflexos de bronze, água verde-azulada e luz suave na pele.',
+ [7,38,115,201,245],[5,66,146,216,255],[7,63,124,192,250],[11,64,111,172,244],
+ [[-6,8,-5],[-8,10,4],[-18,-12,1],[24,-51,-14],[-2,-16,-8],[-27,-26,-13],[0,-43,0],[3,-27,0]],-14,4],
+ ['PRO 17','PRO ONE','Lisboa · sombras azul-noite, brancos de inverno e pele pêssego.',
+ [4,39,117,202,250],[4,52,119,193,250],[8,65,134,206,253],[15,79,142,211,255],
+ [[-5,4,-7],[-9,18,10],[-23,-34,-5],[12,-60,-8],[7,-11,1],[-22,-17,-10],[0,-51,0],[4,-33,0]],-19,4]
 ]
 const lrStorage='okka.lightroom.v1'
 let importedLooks=[]
@@ -124,13 +145,15 @@ function registerLook(id,title,detail,look,keys){
  names[id]=title;styles[id]={look};cinemaInfo.set(id,detail);keys.push(id)
 }
 function isCam(key){return /^CAM \d{2}$/.test(names[key])}
+const proOneKeys=new Set()
 function lookCollection(key){
- if(/^PRO (?:[1-9]|10)$/.test(names[key]))return 'proOne'
+ if(proOneKeys.has(key))return 'proOne'
  return isCam(key)?'cam':'season'
 }
 function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
+  if(artist==='PRO ONE')proOneKeys.add(seasonKeys[i])
   if(name==='CAM 10')styles[seasonKeys[i]].filmGrain=10
  })
  for(const p of importedLooks)registerLook(p.id,p.title,p.title,p.look,lrKeys)
