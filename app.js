@@ -625,30 +625,27 @@ function presetKeys(folder){
  return [...keys].filter(k=>folder==='*'?presetFolder(k)!=='cam':k!=='Original'&&presetFolder(k)===folder)
 }
 function folderForm(only=false,moving=null){
- show(moving?'Mover preset':only?'Nova pasta':'Salvar novo preset',
-  (only?'':(moving?'<output id="recipeName"></output>':'<label for="recipeName">Nome do preset</label><input id="recipeName" maxlength="60" autocomplete="off">')+'<label for="destination">Pasta</label><select id="destination"></select>')+
-  '<div id="folderField"><label for="presetFolderName">Nome da pasta</label><input id="presetFolderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
+ let target
+ if(moving){
+  show('Mover para','<div id="moveName"></div><div id="moveList"></div><div id="moveNew"><input hidden aria-label="Nome da pasta" placeholder="Nome da pasta" id="presetFolderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p>')
+  $('moveName').textContent=labelFor(moving)
+ }else{
+  show(only?'Nova pasta':'Salvar novo preset',
+   (only?'':'<label for="recipeName">Nome do preset</label><input id="recipeName" maxlength="60" autocomplete="off"><label for="destination">Pasta</label><select id="destination"></select>')+
+   '<div id="folderField"><label for="presetFolderName">Nome da pasta</label><input id="presetFolderName" maxlength="60" autocomplete="off"></div><p id="saveError" role="alert"></p><small>Salvo neste navegador.</small>')
+ }
  const dest=$('destination'),field=$('presetFolderName')
  if(dest){
-  if(moving){
-   $('recipeName').textContent=labelFor(moving)
-   for(const b of folderStrip.children){
-    const id=b.dataset.folder
-    if(id!=='*'&&id!==presetFolder(moving))dest.add(new Option(b.textContent,id))
-   }
-  }else{
-   dest.add(new Option('Meus presets',''))
-   for(const f of catalog.folders)dest.add(new Option(f.name,f.id))
-   dest.value=catalog.folders.some(f=>f.id===activeFolder)?activeFolder:''
-  }
+  dest.add(new Option('Meus presets',''))
+  for(const f of catalog.folders)dest.add(new Option(f.name,f.id))
+  dest.value=catalog.folders.some(f=>f.id===activeFolder)?activeFolder:''
   dest.add(new Option('＋ Nova pasta','+'))
-  if(moving)dest.value=catalog.folders.find(f=>f.id!==presetFolder(moving))?.id??(presetFolder(moving)===''?'+':'')
   dest.onchange=()=>{$('folderField').hidden=dest.value!=='+';if(dest.value==='+')field.focus()}
   dest.onchange()
  }
- const submit=button(article,moving?'Mover':only?'Criar pasta':'Salvar preset',()=>{
+ const submit=button(moving?$('moveNew'):article,moving?'Mover':only?'Criar pasta':'Salvar preset',()=>{
   const next=structuredClone(catalog)
-  let folder=dest?.value
+  let folder=moving?target.dataset.folder:dest?.value
   const fail=t=>$('saveError').textContent=t
   if(only||folder==='+'){
    const name=field.value.trim().normalize('NFC')
@@ -679,11 +676,11 @@ function folderForm(only=false,moving=null){
   if(moving){
    const saved=catalog.entries.find(e=>e.id===moving)
    if(saved)registerRecipe(saved)
-   const target=catalog.folders.find(f=>f.id===folder)?.name||dest.selectedOptions[0].text
+   const targetName=catalog.folders.find(f=>f.id===folder)?.name||target.textContent
    modal.close()
    buildFolderStrip()
    renderPresets()
-   notify(labelFor(moving)+' movido para '+target+'.')
+   notify(labelFor(moving)+' movido para '+targetName+'.')
    return
   }
   if(entry)registerRecipe(entry)
@@ -695,7 +692,28 @@ function folderForm(only=false,moving=null){
  },true)
  article.onkeydown=null
  for(const input of article.querySelectorAll('input'))input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit.click()}
- ;(moving?(dest.value==='+'?field:dest):only?field:$('recipeName')).focus()
+ if(!moving){
+  ;(only?field:$('recipeName')).focus()
+  return
+ }
+ submit.hidden=true
+ const list=$('moveList')
+ const folders=[...folderStrip.children].slice(1)
+ const split=folders.length-catalog.folders.length
+ for(const item of [...folders.slice(split),...folders.slice(0,split)]){
+  if(item.dataset.folder===presetFolder(moving))continue
+  const row=button(list,item.textContent,()=>{target=item;submit.click()})
+  row.title=item.textContent
+  row.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>')
+ }
+ const add=button($('moveNew'),'Nova pasta',()=>{
+  target=add
+  add.hidden=true
+  field.hidden=submit.hidden=false
+  field.focus()
+ })
+ add.dataset.folder='+'
+ add.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>')
 }
 $('saveRecipe').onclick=()=>folderForm()
 $('addFolder').onclick=()=>folderForm(true)
