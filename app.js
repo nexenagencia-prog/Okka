@@ -851,36 +851,119 @@ function advancedColor(){
 const expansionObserver=new MutationObserver(warmSlides)
 for(const el of [stage,document.querySelector('main')])expansionObserver.observe(el,{attributes:true,attributeFilter:['class']})
 
-// Grow a sky region from blue, cloudy or warm sunset pixels near the top.
-// Reject abrupt edges and isolated blue objects below the horizon.
+// Classify connected regions in the ungraded photo. A sky can be split
+// into many regions by wires, foliage, roofs or a person in the foreground.
 function detectSky({data:d,width:w,height:h}){
- const mask=new Uint8Array(w*h),queue=new Int32Array(w*h),kind=new Uint8Array(w*h)
- let head=0,tail=0
- for(let j=0;j<w*h;j++){
+ const n=w*h,mask=new Uint8Array(n),kind=new Uint8Array(n)
+ const labels=new Int32Array(n),queue=new Int32Array(n)
+ const smooth=new Uint8Array(n),lum=new Uint8Array(n)
+ for(let j=0;j<n;j++){
   const i=j*4,r=d[i],g=d[i+1],b=d[i+2],l=(r+2*g+b)/4
+  lum[j]=l
   if(d[i+3]<128)continue
-  const spread=Math.max(r,g,b)-Math.min(r,g,b)
-  if(b>r+14&&b>=g-3&&g>r-8&&b>94)kind[j]=1
-  else if(spread<32&&l>133)kind[j]=2
-  else if(r>177&&g>124&&r>g+12&&g>b+7&&r-g<106&&b>55)kind[j]=3
-  const edge=j<w*Math.max(1,Math.floor(h*.09))||((j%w===0||j%w===w-1)&&j<w*h*.4)
-  if(kind[j]&&edge&&(kind[j]!==2||l>163)){
-   mask[j]=1;queue[tail++]=j
+  const range=Math.max(r,g,b)-Math.min(r,g,b)
+  if(b>r+10&&b>=g-4&&g>r-12&&b>63&&g>32&&b-g<126)kind[j]=1
+  else if(range<29&&l>83&&g<=b+10&&g<=r+14)kind[j]=2
+  else if(r>162&&g>116&&r>g+9&&g>b+3&&r-g<108&&b>52)kind[j]=3
+  else if(b>105&&r>106&&b>=g&&r>=g&&Math.abs(b-r)<68&&g>84)kind[j]=4
+ }
+ // Compare both sides of each pixel to distinguish smooth sky from texture.
+ for(let y=1;y<h-1;y++)for(let j=y*w+1;j<(y+1)*w-1;j++){
+  const l=lum[j]
+  smooth[j]=Math.abs(lum[j-1]+lum[j+1]-2*l)+Math.abs(lum[j-w]+lum[j+w]-2*l)<13
+ }
+ let id=0,tail=0
+ const regions=[],accepted=new Uint8Array(n+1)
+ function join(a,j){
+  if(!kind[j]||labels[j])return
+  const i=a*4,k=j*4
+  const delta=Math.max(Math.abs(d[i]-d[k]),Math.abs(d[i+1]-d[k+1]),Math.abs(d[i+2]-d[k+2]))
+  if(delta>39&&!(delta<100&&kind[a]+kind[j]===3&&(kind[a]===1||kind[j]===1)&&Math.max(lum[a],lum[j])>175))return
+  labels[j]=id;queue[tail++]=j
+ }
+ for(let start=0;start<n;start++){
+  if(!kind[start]||labels[start])continue
+  labels[start]=++id;queue[0]=start;tail=1
+  let blue=0,neutral=0,warm=0,flat=0,bright=0,top=0,side=0,bottom=0,minX=w,maxX=0,sumY=0
+  for(let head=0;head<tail;head++){
+   const j=queue[head],x=j%w,y=(j/w)|0
+   blue+=kind[j]===1;neutral+=kind[j]===2;warm+=kind[j]===3
+   flat+=smooth[j];bright+=lum[j];sumY+=y
+   if(y<h*.08)top++
+   if((x===0||x===w-1)&&y<h*.5)side++
+   if(y>=h*.94)bottom++
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x)
+   if(x)join(j,j-1)
+   if(x+1<w)join(j,j+1)
+   if(y)join(j,j-w)
+   if(y+1<h)join(j,j+w)
   }
+  if(tail<Math.max(3,n*.000006))continue
+  const area=tail/n,width=(maxX-minX+1)/w,cy=sumY/tail/h
+  const y0=Math.floor(start/w)/h,light=bright/tail,texture=flat/tail
+  const edge=top>tail*.008||side>h*.015
+  const cool=blue>tail*.12,cloud=neutral>tail*.68
+  const plausible=cool||light>150||(cloud&&light>101&&width>.35&&texture>.7)
+  // No fixed horizontal cutoff. Keep overcast and frame-filling blue skies.
+  if(edge&&area>.0015&&width>.035&&cy<.58&&texture>.32&&plausible&&
+    !(area>.96&&!cool)&&!(bottom>tail*.14&&width<.3)&&
+    !(warm>tail*.55&&width<.13)&&!(width<.08&&cy>.32)){
+   accepted[id]=1
+  }
+  regions.push({id,start,area,width,cy,y0,light,texture,cool,cloud})
  }
- function visit(a,b){
-  if(!kind[b]||mask[b])return
-  const i=a*4,j=b*4
-  if(Math.max(Math.abs(d[i]-d[j]),Math.abs(d[i+1]-d[j+1]),Math.abs(d[i+2]-d[j+2]))>54)return
-  mask[b]=1;queue[tail++]=b
+ // Learn a coarse colour palette and horizon from confident upper regions.
+ const palette=new Uint8Array(4096)
+ let total=0
+ function bin(i){return (d[i]>>4)*256+(d[i+1]>>4)*16+(d[i+2]>>4)}
+ for(let j=0;j<n;j++)if(accepted[labels[j]]){
+  total++;palette[bin(4*j)]=1
  }
- while(head<tail){
-  const j=queue[head++]
-  if(j%w)visit(j,j-1)
-  if(j%w<w-1)visit(j,j+1)
-  visit(j,j-w);visit(j,j+w)
+ if(total<n*.003){
+  // A roof or tree canopy may cover the top edge entirely.
+  const candidates=regions.filter(r=>r.y0<.38&&r.cy<.5&&r.width>.35&&r.area>.045&&r.texture>.6&&(r.cool||r.cloud&&r.light>166))
+  candidates.sort((a,b)=>a.y0-b.y0)
+  if(!candidates.length)return mask
+  accepted[candidates[0].id]=1
+  for(let j=0;j<n;j++)if(accepted[labels[j]]){palette[bin(4*j)]=1}
  }
- if(tail<w*h*.004||tail>w*h*.96)mask.fill(0)
+ // Continue across thin obstructions, but do not jump a strip of land
+ // to a similarly coloured body of water or an isolated blue object.
+ const gap=Math.max(3,Math.round(Math.min(w,h)*.026))
+ const local=new Int32Array(w)
+ local.fill(-2*gap)
+ for(let j=0;j<n;j++){
+  const id=labels[j]
+  if(!id)continue
+  const x=j%w,y=Math.floor(j/w)
+  if(!accepted[id]&&y<h*.75&&y-local[x]<=gap&&
+    (kind[j]===1||kind[j]===2)&&palette[bin(4*j)])accepted[id]=1
+  if(accepted[id])local[x]=y
+ }
+ for(let j=0;j<n;j++)mask[j]=accepted[labels[j]]
+ // Include enclosed bright clouds and recover small sky gaps between leaves.
+ const touches=new Uint32Array(id+1),edges=new Uint32Array(id+1)
+ for(let j=w+1;j<n-w-1;j++){
+  const k=labels[j]
+  if(!k||mask[j]||j%w===0||j%w===w-1)continue
+  if(labels[j-w]!==k){edges[k]++;touches[k]+=mask[j-w]}
+  if(labels[j+w]!==k){edges[k]++;touches[k]+=mask[j+w]}
+  if(labels[j-1]!==k){edges[k]++;touches[k]+=mask[j-1]}
+  if(labels[j+1]!==k){edges[k]++;touches[k]+=mask[j+1]}
+ }
+ for(const r of regions){
+  if(accepted[r.id]||r.cy>.68||!edges[r.id])continue
+  const contact=touches[r.id]/edges[r.id]
+  if(contact>.5&&r.cloud&&r.light>175&&r.area<.2||
+     contact>.14&&r.area<.015&&palette[bin(r.start*4)]&&r.light>142)
+    accepted[r.id]=1
+ }
+ for(let j=0;j<n;j++)mask[j]=accepted[labels[j]]
+ // Close tiny gaps only in sky-coloured pixels, preserving dark branches.
+ for(let y=1;y<h-1;y++)for(let j=y*w+1;j<(y+1)*w-1;j++){
+  if(mask[j]||!kind[j])continue
+  if(mask[j-1]+mask[j+1]+mask[j-w]+mask[j+w]>=3)mask[j]=1
+ }
  return mask
 }
 function openSky(){
@@ -891,18 +974,20 @@ function openSky(){
  const raw=pixels(frame),w=raw.width,h=raw.height
  const m={...old,w,h,geometry}
  const base=grade(new ImageData(raw.data.slice(),w,h),{...s,skyMask:null},styles[s.preset],ev)
- let mask=old&&old.w===w&&old.h===h?readSky(old):detectSky(raw)
+ const restore=old&&old.w===w&&old.h===h
+ let automatic=!restore||!!old.automatic
+ let mask=restore?readSky(old):detectSky(raw)
  show('Céu',`<div id="skyLab">
  <div class="skyStage"><canvas id="skyImage" aria-label="Prévia da seleção do céu"></canvas></div>
  <div class="skyControls">
  <div class="skyRow"><button id="skyView">Máscara</button><button id="skyAdd">Adicionar</button><button id="skyErase">Apagar</button></div>
- <div class="skyRow"><button id="skyAuto">Detectar</button><button id="skyClear">Limpar</button><button id="skyBack">Desfazer</button></div>
+ <div class="skyRow"><button id="skyAuto">Automático</button><button id="skyClear" title="Começar uma seleção manual do zero">Manual</button><button id="skyBack">Desfazer</button></div>
  <small id="skyHint" role="status"></small>
  <div id="skyRanges"></div></div>
  <div class="skyRow skyEnd"><button id="skyDelete">Remover ajuste</button><button id="skyCancel">Cancelar</button><button id="skyApply">Aplicar</button></div></div>`)
  const c=$('skyImage'),g=c.getContext('2d'),history=[]
  c.width=w;c.height=h
- let overlay=!old,tool=0,radius=3,last=null,request=0
+ let overlay=true,tool=0,radius=3,last=null,request=0
  function paintSky(){
   request=0
   if(!c.isConnected)return
@@ -913,17 +998,20 @@ function openSky(){
   $('skyErase').setAttribute('aria-pressed',tool===-1)
   $('skyBack').disabled=!history.length
   const empty=!mask.includes(1)
+  $('skyClear').setAttribute('aria-pressed',tool!==0)
+  $('skyAuto').setAttribute('aria-pressed',automatic&&!empty&&!tool)
   $('skyApply').disabled=empty
-  $('skyHint').textContent=empty?'Sem seleção. Use Adicionar e pinte o céu.':overlay?'A área vermelha indica a seleção. Ajuste com o pincel.':'Os controles afetam apenas a área selecionada.'
+  $('skyHint').textContent=empty?(tool?'Pinte o céu na foto para selecionar.':'Céu não identificado. Toque em Manual e pinte o céu.'):
+   tool?'Pinte para ajustar a área vermelha.':overlay?(automatic?'Céu selecionado automaticamente.':'Seleção do céu em vermelho.')+' Use Adicionar ou Apagar para ajustar.':'Céu selecionado. Use Máscara para conferir a área.'
  }
  function refresh(){if(!request)request=requestAnimationFrame(paintSky)}
- function saveMask(){history.push(mask.slice());if(history.length>8)history.shift()}
+ function saveMask(){history.push({mask:mask.slice(),automatic});if(history.length>8)history.shift()}
  function brush(n){tool=tool===n?0:n;overlay=true;refresh()}
  $('skyView').onclick=()=>{overlay=!overlay;tool=0;refresh()}
  $('skyAdd').onclick=()=>brush(1);$('skyErase').onclick=()=>brush(-1)
- $('skyAuto').onclick=()=>{saveMask();mask=detectSky(raw);overlay=true;refresh()}
- $('skyClear').onclick=()=>{saveMask();mask.fill(0);tool=1;overlay=true;refresh()}
- $('skyBack').onclick=()=>{if(history.length)mask=history.pop();overlay=true;refresh()}
+ $('skyAuto').onclick=()=>{const next=detectSky(raw);if(!next.includes(1)&&mask.includes(1)){notify("Céu não identificado. Seleção anterior mantida.");return}saveMask();mask=next;automatic=true;tool=0;overlay=true;refresh()}
+ $('skyClear').onclick=()=>{saveMask();automatic=false;mask.fill(0);tool=1;overlay=true;refresh()}
+ $('skyBack').onclick=()=>{if(history.length)({mask,automatic}=history.pop());tool=0;overlay=true;refresh()}
  function stroke(e){
   const rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)*w/rect.width,y=(e.clientY-rect.top)*h/rect.height
   const r=Math.max(1,Math.min(w,h)*radius/100),[px,py]=last||[x,y]
@@ -938,7 +1026,7 @@ function openSky(){
   }
   last=[x,y];refresh()
  }
- c.onpointerdown=e=>{if(!tool||!e.isPrimary)return;c.setPointerCapture(e.pointerId);saveMask();last=null;stroke(e)}
+ c.onpointerdown=e=>{if(!tool||!e.isPrimary)return;c.setPointerCapture(e.pointerId);saveMask();automatic=false;last=null;stroke(e)}
  c.onpointermove=e=>{if(tool&&c.hasPointerCapture(e.pointerId))stroke(e)}
  c.onlostpointercapture=()=>{last=null}
  for(const [key,title] of Object.entries({radius:'Pincel',...groups.Luz,...groups.Cor})){
@@ -960,7 +1048,7 @@ function openSky(){
   if(photo!==current||s!==current.s)return modal.close()
   mark()
   if(remove)delete s.skyMask
-  else s.skyMask={...m,runs:skyRuns(mask)}
+  else s.skyMask={...m,automatic,runs:skyRuns(mask)}
   record();modal.close();controls();change();refreshFocus();if(!sideLooks.hidden)fillLooks()
  }
  $('skyDelete').disabled=!s.skyMask
