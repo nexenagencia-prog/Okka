@@ -152,7 +152,7 @@ function options(){
   if(existing||pendingOwner!==s||pendingKind!==maskKey||!pendingEdited){
    pendingOwner=existing?null:s;pendingKind=maskKey;pendingEdited=false
    pendingMask={soft:{radial:65,brush:65,gradient:85}[maskKey]}
-   if(maskKey==='radial')Object.assign(pendingMask,{radial:true,circle:true})
+   if(maskKey==='radial')Object.assign(pendingMask,{radial:true,circle:true,inverse:true,outerFeather:true})
    if(direction(effect))pendingMask.light=direction(effect)*25
    else pendingMask[effect]=defaults[effect]
   }
@@ -187,12 +187,13 @@ function options(){
    if(existing)button(el,eraser?'Voltar ao pincel':'Borracha',()=>{eraser=!eraser;options()},eraser)
   }
   if(existing){
-   const invert=button(el,'Inverter',()=>{m.inverse=!m.inverse;change();options()},!!m.inverse)
+   if(maskKey==='radial')note(m.inverse?'Efeito fora do círculo':'Efeito dentro do círculo')
+   const invert=button(el,'Inverter',()=>{m.inverse=!m.inverse;change();drawGuides();options()},!!m.inverse)
    invert.setAttribute('aria-pressed',!!m.inverse)
    button(el,'Remover',()=>{delete s[maskKey];eraser=false;change();options()})
   }
   button(el,'Concluir',()=>focusMode(false),true).id='finishMask'
-  if(!existing)note(({gradient:'Arraste do efeito máximo até onde ele deve terminar.',radial:'Arraste do centro até a borda do círculo.',brush:'Pinte a região que deseja ajustar.'})[maskKey])
+  if(!existing)note(({gradient:'Arraste do efeito máximo até onde ele deve terminar.',radial:'Arraste do centro até a borda. O efeito começa fora do círculo.',brush:'Pinte a região que deseja ajustar.'})[maskKey])
  }else{
   slider('Ângulo',-45,45,.1,s.angle||0,'°',v=>{s.angle=v;reframe();change()})
   button(el,'90°',rotate)
@@ -240,10 +241,10 @@ function drawGuides(){
   const a=g.x1*w,b=g.y1*h,c=g.x2*w,d=g.y2*h
   if(mode==='grad'&&maskKey==='radial'){
    const radius=Math.hypot(c-a,d-b),rx=g.circle?radius:Math.abs(c-a),ry=g.circle?radius:Math.abs(d-b)
-   const inner=1-(g.soft??45)/100
+   const inner=1+(g.outerFeather&&g.inverse?1:-1)*(g.soft??45)/100
    guides.innerHTML='<ellipse cx="'+a+'" cy="'+b+'" rx="'+rx+'" ry="'+ry+'" fill="none"/>'+
     '<ellipse cx="'+a+'" cy="'+b+'" rx="'+rx*inner+'" ry="'+ry*inner+'" fill="none" stroke-dasharray="4 5" opacity=".65"/>'+
-    '<circle cx="'+a+'" cy="'+b+'" r="7" fill="#ff7939"/><circle cx="'+c+'" cy="'+d+'" r="7" fill="#222"/>'
+    '<circle cx="'+a+'" cy="'+b+'" r="7" fill="#555"/><circle cx="'+c+'" cy="'+d+'" r="7" fill="#222"/>'
    return
   }
   if(mode==='grad'){
@@ -254,7 +255,7 @@ function drawGuides(){
     result+=line(x-u,y-v,x+u,y+v,t===.5?.95:.55)
    }
   }
-  result+=line(a,b,c,d)+'<circle cx="'+a+'" cy="'+b+'" r="7" fill="#ff7939"/><circle cx="'+c+'" cy="'+d+'" r="6" fill="#222"/>'
+  result+=line(a,b,c,d)+'<circle cx="'+a+'" cy="'+b+'" r="7" fill="#555"/><circle cx="'+c+'" cy="'+d+'" r="6" fill="#222"/>'
   if(mode==='grad')result+='<circle cx="'+(a+c)/2+'" cy="'+(b+d)/2+'" r="5" fill="white"/>'
  }
  guides.innerHTML=result

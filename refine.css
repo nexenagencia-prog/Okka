@@ -230,58 +230,58 @@ main #panel footer{gap:6px;padding:8px 10px;background:var(--chrome);border-top:
 main #panel footer button{min-height:37px;padding:6px;border-radius:7px}
 main #panel #add{background:var(--key)}
 /* Use the full center column for a dedicated viewer and toolbars. */
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full){
+main:not(.focused) #mat #stage{
  --bar-h:46px;--foot-h:46px;
  background:color-mix(in srgb,var(--paper) 86%,black);
  border-radius:0;isolation:isolate
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #viewport{
+main:not(.focused) #mat #stage:not(.cleanView) #viewport{
  top:var(--bar-h);bottom:calc(var(--film-height,0px) + var(--foot-h));
  background:transparent;border-radius:0
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full) #viewport canvas{object-fit:contain}
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full) #overlay{
+main:not(.focused) #mat #stage #viewport canvas{object-fit:contain}
+main:not(.focused) #mat #stage #overlay{
  padding:0;border-radius:0;background:none;color:var(--ink)
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #overlay>div:first-child,
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #photoFoot{
+main:not(.focused) #mat #stage:not(.cleanView) #overlay>div:first-child,
+main:not(.focused) #mat #stage:not(.cleanView) #photoFoot{
  box-sizing:border-box;padding:0 10px;background:var(--chrome);align-items:center;
  height:var(--bar-h);border-bottom:1px solid var(--edge);flex-wrap:nowrap;gap:2px
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #photoFoot{
+main:not(.focused) #mat #stage:not(.cleanView) #photoFoot{
  position:static;display:grid;height:var(--foot-h);border:0;border-top:1px solid var(--edge)
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #overlay button{
+main:not(.focused) #mat #stage:not(.cleanView) #overlay button{
  background:transparent;color:var(--muted);border:0;box-shadow:none;border-radius:6px;backdrop-filter:none
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #overlay button:is(:hover,[aria-pressed=true]):not(#infoEye){
+main:not(.focused) #mat #stage:not(.cleanView) #overlay button:is(:hover,[aria-pressed=true]):not(#infoEye){
  background:var(--key);color:var(--active)
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #photoInfo{
+main:not(.focused) #mat #stage:not(.cleanView) #photoInfo{
  inset:0 115px auto 166px;height:var(--bar-h);text-shadow:none;color:var(--muted)
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #photoInfo .row{
+main:not(.focused) #mat #stage:not(.cleanView) #photoInfo .row{
  height:100%;margin:0;justify-content:center;gap:9px;font-size:12px
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #pills{
+main:not(.focused) #mat #stage:not(.cleanView) #pills{
  position:absolute;top:calc(100cqh - var(--foot-h) - var(--film-height,0px));height:var(--foot-h);
  left:28px;right:0;justify-content:center;gap:10px
 }
 main #mat #stage #photoInfo #pills span{border:none;box-shadow:none;pointer-events:none}
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #pills span{
+main:not(.focused) #mat #stage:not(.cleanView) #pills span{
  padding:0;background:none;backdrop-filter:none;color:var(--muted);font-size:12px
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full){container-type:size}
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full)>.returnArrow{
+main:not(.focused) #mat #stage{container-type:size}
+main:not(.focused) #mat #stage>.returnArrow{
  top:calc(var(--bar-h) + 8px);left:8px
 }
 @container(max-width:520px){
- main #mat #stage:not(.full) #photoInfo #pills{display:none}
- main #mat #stage:not(.full) #filename{display:none}
+ main #mat #stage #photoInfo #pills{display:none}
+ main #mat #stage #filename{display:none}
 }
 @container(max-width:345px){
- main #mat #stage:not(.full) #photoInfo{display:none}
- main #mat #stage:not(.full) #overlay #photoBottom{gap:1px}
+ main #mat #stage #photoInfo{display:none}
+ main #mat #stage #overlay #photoBottom{gap:1px}
 }
 @media(min-width:821px){
  body #bar{padding:0 14px;gap:6px}
@@ -308,10 +308,10 @@ main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full)>.returnArrow{
  main aside #sideLooks span{text-align:center}
  main aside #collection{margin:7px 10px;padding:0 9px}
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #overlay #photoBottom button.photoAction{
+main:not(.focused) #mat #stage:not(.cleanView) #overlay #photoBottom button.photoAction{
  background:var(--key);color:var(--ink);border:0;backdrop-filter:none
 }
-main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full,.cleanView) #overlay #photoBottom #deletePhoto:hover{background:#922c37;color:white}
+main:not(.focused) #mat #stage:not(.cleanView) #overlay #photoBottom #deletePhoto:hover{background:#922c37;color:white}
 main:not(.wide,.focused,.touchStudio) #mat #stage:not(.full) #viewport canvas{object-position:center}
 main #panel #edit #sliders label{min-width:0}
 main #panel #edit #sliders label input[type=range]{max-width:100%}
@@ -496,3 +496,90 @@ main #rt.sideRetouch .inspect button:last-child{grid-column:auto}
 #modal #exportProgress i{background:linear-gradient(90deg,#39393b00,#717174 31%,#a1a1a6 73%,#ccc);box-shadow:inset -2px 0 #eee}
 main #modal.sideLab[open]:has(#skyLab){width:100%;max-width:100%;padding:0;overflow:hidden;max-height:100%}
 main #modal.sideLab:has(#skyLab)>.row:first-child{padding:5px 10px}
+
+/* Expanded viewing shares the standard viewer chrome. */
+main.wide:not(.focused){padding:0;gap:0;grid-template-columns:clamp(264px,22vw,328px) minmax(0,1fr)}
+main.wide:not(.focused).leftOff{grid-template-columns:minmax(0,1fr)}
+main.wide:not(.focused) #panel{background:var(--chrome);color:var(--ink);border-right:1px solid var(--edge);gap:0}
+main.wide:not(.focused) #panel #edit{padding:0 10px 10px;gap:var(--section-gap)}
+main.wide:not(.focused) #panel #edit :is(#suite,#presetActions){order:0}
+main.wide:not(.focused) #panel #edit #suite{margin:0}
+main.wide:not(.focused) #panel #edit>.row:first-child{min-height:46px;border-bottom:1px solid var(--edge)}
+main.wide:not(.focused) #mat>#left{background:var(--chrome);border-radius:0 6px 6px 0;width:18px;height:44px}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage{
+ --bar-h:46px;--foot-h:46px;--film-height:0px;min-height:0
+}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #overlay{inset:0;padding:0}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage:not(.cleanView) #viewport{inset:var(--bar-h) 0 var(--foot-h)}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage.cleanView #viewport{inset:0}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #overlay>div:first-child{padding-left:47px}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage>.returnArrow{top:6px;left:6px;background:none;color:var(--ink);border-radius:6px}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #photoInfo{left:197px}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #viewport canvas{object-fit:contain;object-position:center}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #overlay #expand[aria-pressed=true]{background:var(--key);color:var(--ink)}
+main:not(.focused) #mat #stage.full{z-index:12}
+main:not(.focused) #mat #stage.cleanView #infoEye{margin:6px}
+#touchTools.enabled.attached{
+ inset:0 auto 0 0;width:52px;height:auto;padding:6px;flex-direction:column;
+ border:0;border-right:1px solid var(--edge);border-radius:0;box-shadow:none;
+ background:var(--chrome);color:var(--ink);opacity:1;gap:6px;overflow:auto;
+ transform:none;backdrop-filter:none
+}
+#touchTools.attached .grip,main.touchStudio:is(.wide,:has(#stage.full)) #touchHead:before{display:none}
+#touchTools.attached button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#touchTools.attached button:last-child{margin-top:auto}
+main.touchStudio:is(.wide,:has(#stage.full)){--rail-space:52px;--inspector:0px}
+main.touchStudio:is(.wide,:has(#stage.full)):has(#panel:is([data-touch=adjust],[data-touch=looks])){
+ --inspector:clamp(264px,25vw,328px)
+}
+main.touchStudio.wide:not(.focused){grid-template:minmax(0,1fr)/minmax(0,1fr);padding-left:calc(var(--rail-space) + var(--inspector))}
+main.touchStudio.wide #mat>#left{display:none}
+main.touchStudio:not(.phoneStudio) #mat #stage.full{left:calc(var(--rail-space) + var(--inspector))}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel[data-touch]:not([data-touch=""]){
+ inset:0 auto 0 var(--rail-space);width:var(--inspector);height:100dvh;max-height:none;
+ border:0;border-right:1px solid var(--edge);border-radius:0;padding:0;gap:0;
+ background:var(--chrome);box-shadow:none;transform:none;backdrop-filter:none;
+ --ink:inherit;--paper:inherit;--line:inherit;--surface:inherit;--muted:inherit;--key:inherit;color:var(--ink)
+}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #touchHead{
+ min-height:46px;cursor:default;border-bottom:1px solid var(--edge);padding:0 7px 0 12px
+}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit{padding:10px;max-height:none;flex:1}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #sliders label,
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #suite button{color:var(--ink)}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #lightTools{order:0}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #suite{order:2}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #quick{max-height:54dvh}
+#touchTools.attached.enabled.phone{
+ inset:auto 0 0 0;flex-direction:row;border:0;border-top:1px solid var(--edge);width:auto;
+ height:calc(52px + env(safe-area-inset-bottom));padding:5px 6px calc(5px + env(safe-area-inset-bottom));justify-content:space-evenly;gap:2px
+}
+#touchTools.attached.phone button:last-child{margin:0}
+main.touchStudio.phoneStudio:is(.wide,:has(#stage.full)){
+ --rail-space:calc(52px + env(safe-area-inset-bottom));--inspector:0px
+}
+main.touchStudio.phoneStudio:is(.wide,:has(#stage.full)):has(#panel:is([data-touch=adjust],[data-touch=looks])){
+ --inspector:min(34dvh,320px)
+}
+main.phoneStudio.touchStudio.wide:not(.focused){padding:0 0 calc(var(--rail-space) + var(--inspector))}
+main.touchStudio.phoneStudio #mat #stage.full{bottom:calc(var(--rail-space) + var(--inspector))}
+main.touchStudio.phoneStudio:is(.wide,:has(#stage.full)) #panel[data-touch]:not([data-touch=""]){
+ inset:auto 0 var(--rail-space);width:100%;height:var(--inspector);border:0;border-top:1px solid var(--edge)
+}
+@container(max-width:450px){
+ main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #photoInfo{display:none}
+ main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #overlay #wideBtn span{display:none}
+}
+@media(max-width:599px) and (orientation:portrait){
+ main.wide:not(.focused,.touchStudio,.sideEdit){grid-template-columns:minmax(0,1fr)}
+}
+main.wide #panel #edit #sliders{align-content:start;flex:none}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit .presets.expanded{margin-bottom:calc(-1 * var(--section-gap))}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #lightTools{margin-bottom:calc(-1 * var(--section-gap))}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #options{color:var(--ink)}
+main.touchStudio:is(.wide,:has(#stage.full)) #panel #edit #folders button{color:var(--ink)}
+main:not(.focused):is(.wide,:has(#stage.full)) #mat #stage #overlay #photoBottom{flex-wrap:nowrap}
+@media(max-height:470px){
+ main.touchStudio:not(.phoneStudio):is(.wide,:has(#stage.full)) #panel #edit{max-height:none}
+ #touchTools.enabled.attached:not(.phone){gap:2px;padding-block:3px}
+}

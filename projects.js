@@ -230,7 +230,7 @@ sideEdit.title='Mudar posição dos ajustes'
  bar.id='touchTools';head.id='touchHead'
  bar.setAttribute('role','group');bar.setAttribute('aria-label','Ferramentas de edição')
  document.body.append(bar);panel.prepend(head)
- let active=false,phone=false,tool='',folded=false,barPos=null,cardPos=null
+ let expanded=false,wideOpen=false,active=false,phone=false,tool='',folded=false,barPos=null,cardPos=null
  function action(host,label,path,fn){
   const b=button(host,'',fn)
   b.title=label;b.setAttribute('aria-label',label)
@@ -269,6 +269,7 @@ sideEdit.title='Mudar posição dos ajustes'
   bar.classList.toggle('folded',folded)
   const label=folded?'Mostrar ferramentas':'Recolher ferramentas'
   fold.title=label;fold.setAttribute('aria-label',label)
+  if(expanded)return
   if(phone){
    main.style.setProperty('--sheetHeight',(tool?panel.offsetHeight+6:0)+'px')
    return
@@ -285,7 +286,7 @@ sideEdit.title='Mudar posição dos ajustes'
  function movable(grip,el){
   let drag
   grip.onpointerdown=e=>{
-   if(phone||!e.isPrimary||e.button||e.target.closest('button')&&grip===head)return
+   if(expanded||phone||!e.isPrimary||e.button||e.target.closest('button')&&grip===head)return
    const r=el.getBoundingClientRect()
    drag={id:e.pointerId,x:e.clientX-r.left,y:e.clientY-r.top}
    grip.setPointerCapture(e.pointerId);e.preventDefault()
@@ -304,16 +305,25 @@ sideEdit.title='Mudar posição dos ajustes'
  }
  movable(handle,bar);movable(head,panel)
  function sync(){
-  const mobile=Math.min(innerWidth,innerHeight)<600
+  const mobile=main.matches('.wide,:has(#stage.full)')?innerWidth<680:Math.min(innerWidth,innerHeight)<600
   const enabled=touch.matches&&!focusing()&&main.matches('.leftOff,.wide,:has(#stage.full)')
-  if(enabled!==active||mobile!==phone){
-   if(active)showTool('')
+  const docked=enabled&&main.matches('.wide,:has(#stage.full)')
+  const editing=docked&&main.classList.contains('wide')&&!stage.classList.contains('full')
+  const full=stage.classList.contains('full')
+  $('expand').title=full?'Sair da tela cheia':'Expandir'
+  $('expand').setAttribute('aria-label',$('expand').title)
+  $('expand').setAttribute('aria-pressed',full)
+  if(enabled!==active||mobile!==phone||expanded!==docked||wideOpen!==editing){
+   if(active)showTool(wideOpen&&!folded?'adjust':'')
+   expanded=docked;wideOpen=editing
+   bar.classList.toggle('attached',expanded)
+   if(expanded)bar.classList.remove('rowTools')
    active=enabled;phone=mobile;folded=stage.matches('.cleanView')
    main.classList.toggle('touchStudio',active)
    main.classList.toggle('phoneStudio',active&&phone)
    bar.classList.toggle('enabled',active);bar.classList.toggle('phone',phone)
    for(const el of [bar,panel]){el.style.removeProperty('left');el.style.removeProperty('top')}
-   if(active)showTool('')
+   if(active)showTool(wideOpen&&!folded?'adjust':'')
    else main.style.removeProperty('--sheetHeight')
    layout()
   }

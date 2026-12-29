@@ -17,15 +17,20 @@ async function render(p,worker,{kind='extreme',square=false,logo=null,png=false,
  stageDone(1)
  const short=Math.min(img.width,img.height),long=Math.max(img.width,img.height)
  let c=framed(img,p,square?max*long/short:max)
- if(p.s.crop&&kind!=='enlarge'){
+ if(p.s.crop&&kind!=='enlarge'&&kind!=='extreme'){
  const limit=outputSizes[kind][1]
  c=surface(c,0,square?limit*Math.max(c.width,c.height)/Math.min(c.width,c.height):limit)
  }
- try{let pic=pixels(c),ev=meter(pic.data),ref=styles[p.s.preset]
+ try{
+ const g=c.getContext('2d')
+ if(JSON.stringify(p.s)!==JSON.stringify(clean())){
+ const pic=pixels(c),ev=p.s.auto?meter(pic.data):0,ref=styles[p.s.preset]
  stageDone(2)
  let result=await new Promise((resolve,reject)=>{worker.onmessage=e=>resolve(e.data);worker.onerror=reject;worker.postMessage({pic,s:p.s,ref,ev},[pic.data.buffer])})
  stageDone(3)
- let g=c.getContext('2d');g.putImageData(result,0,0);g.globalCompositeOperation='destination-over';g.fillStyle='white';g.fillRect(0,0,c.width,c.height)
+ g.putImageData(result,0,0)
+ }else{stageDone(2);stageDone(3)}
+ g.globalCompositeOperation='destination-over';g.fillStyle='white';g.fillRect(0,0,c.width,c.height)
  let out=c
  if(square){
   const edge=Math.min(c.width,c.height)
@@ -202,7 +207,7 @@ function transferCard(title,list,cancel){
  return {advance,label,active,dispose,complete,
   file(i){label.textContent=(i+1)+' de '+list.length+' · '+list[i].name},
   async finish(){
-   await new Promise(resolve=>setTimeout(resolve,230))
+   await new Promise(resolve=>setTimeout(resolve,importing?230:60))
    if(active())modal.close()
   }
  }

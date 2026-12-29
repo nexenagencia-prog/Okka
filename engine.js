@@ -66,7 +66,18 @@ function grade(pic,s,ref,ev){
  table[j*4]=v
  }
  let stride=w*4,sharp=s.sharp/70
- for(let y=0;y<h;y++){
+ // Skip the identity transform. For constant saturation, avoid computing
+ // per-pixel chroma bounds and vignette weights that have zero contribution.
+ const tone=k||s.exposure||s.contrast||s.light||s.high||s.shadow||s.temp||s.tint||s.sat||s.vib||s.vignette
+ if(tone&&!s.vib&&!s.vignette&&(!k||(s.basePreset||s.preset)!=='1C')){
+  const sat=(1+s.sat/100)*(1+k*color),warm=s.temp*.6,cool=s.temp*.62,pink=s.tint*.2,green=s.tint*.48
+  for(let i=0;i<d.length;i+=4){
+   const r=d[i],g=d[i+1],b=d[i+2],l=.25*r+.65*g+.1*b,t=(l|0)*4,v=table[t]+l-(l|0)
+   d[i]=v+(r-l)*sat+table[t+1]+warm+pink
+   d[i+1]=v+(g-l)*sat+table[t+2]-green
+   d[i+2]=v+(b-l)*sat+table[t+3]-cool+pink
+  }
+ }else if(tone)for(let y=0;y<h;y++){
  let fy=(2*y/h-1)**2
  for(let x=0;x<w;x++){
  let i=(y*w+x)*4,r=d[i],g=d[i+1],b=d[i+2],l=.25*r+.65*g+.1*b,t=(l|0)*4
@@ -235,6 +246,7 @@ function localAdjust({data:d,width:w,height:h},m){
  const rgb=[color>>16,(color>>8)&255,color&255],mid=.25*rgb[0]+.65*rgb[1]+.1*rgb[2]
  const chroma=rgb.map(v=>(v-mid)*(m.color||0)/100)
  const tint=(m.tint||0)*.48
+ const blurOnly=blurred&&!(m.power||m.light||m.shadow||m.high||m.contrast||m.temp||m.tint||m.sat||m.color)
  const exposure=2**((m.power||0)/2.2)-1,temp=(m.temp||0)*.55,sat=(m.sat||0)/100
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x,j=i*4,u=x+.5-m.x1*w,v=y+.5-m.y1*h
@@ -242,7 +254,7 @@ function localAdjust({data:d,width:w,height:h},m){
   if(map)t=map[i]/255
   else if(m.radial){
    const distance=m.circle?Math.sqrt(u*u+v*v)/radius:Math.sqrt((u/dx)**2+(v/dy)**2)
-   t=clamp((1-distance)/soft)
+   t=m.outerFeather&&m.inverse?1-clamp((distance-1)/soft):clamp((1-distance)/soft)
   }else{
    const along=(u*dx+v*dy)/(dx*dx+dy*dy)
    t=clamp(.5+(.5-along)/soft)
@@ -250,6 +262,10 @@ function localAdjust({data:d,width:w,height:h},m){
   if(m.inverse)t=1-t
   if(!t)continue
   t=t*t*(3-2*t)
+  if(blurOnly){
+   for(let c=j;c<j+3;c++)d[c]+=t*(blurred[c]-d[c])
+   continue
+  }
   const l=.25*d[j]+.65*d[j+1]+.1*d[j+2]
   const light=(m.light||0)+(m.shadow||0)*(1-l/255)**3+(m.high||0)*(l/255)**3+(m.contrast||0)*(l-128)/110
   for(let c=0;c<3;c++){
