@@ -32,7 +32,7 @@ function surface(img,rot,max=Infinity,angle=0){
  let g=c.getContext('2d',{willReadFrequently:true});g.translate(c.width/2,c.height/2);const rad=angle*Math.PI/180
  // Minimum uniform zoom that keeps all four final corners inside the source.
  const scale=Math.cos(rad)+Math.abs(Math.sin(rad))*Math.max(c.width/c.height,c.height/c.width)
- g.scale(scale,scale);g.rotate(rot*Math.PI/2+rad);g.drawImage(img,-w*r/2,-h*r/2,w*r,h*r);g.resetTransform();img.close?.();return c
+ g.scale(scale,scale);g.rotate(rot*Math.PI/2+rad);if(max<1440)g.imageSmoothingQuality="high";g.drawImage(img,-w*r/2,-h*r/2,w*r,h*r);g.resetTransform();img.close?.();return c
 }
 function pixels(c){return c.getContext('2d').getImageData(0,0,c.width,c.height)}
 const names={'1B':'Ember','1C':'Slate'}
@@ -310,6 +310,8 @@ function skinControls(s){
  $('options').append(box);sync()
 }
 function controls(){
+ if(!$('selectSky'))button($('lightTools'),'Selecionar céu',openSky).id='selectSky'
+ $('selectSky').textContent=current.s.skyMask?(current.s.skyMask.geometry===skyGeometry(current.s)?'Editar céu':'Selecionar céu novamente'):'Selecionar céu'
  $('lightTools').hidden=tab!=='Luz'
  updateReset();renderPresets()
  $('glare').setAttribute('aria-checked',!!current.s.glare)
@@ -363,37 +365,56 @@ function slideToTile(){
  }
 }
 new ResizeObserver(slideToTile).observe(sideList)
+function tileLimit(b){
+ return Math.ceil(Math.max(b.clientWidth,b.clientHeight)*Math.max(3,devicePixelRatio))
+}
 function liveTile(){
- if(!sideSelected||!nearby.has(sideSelected)||!edited)return
  const b=sideSelected
- let c=b.querySelector('canvas')
- if(!c){
-  c=document.createElement('canvas')
-  b.replaceChildren(c)
- }
- const scale=Math.min(1,320/Math.max(canvas.width,canvas.height))
- c.width=Math.round(canvas.width*scale);c.height=Math.round(canvas.height*scale)
- c.getContext('2d').drawImage(canvas,0,0,c.width,c.height)
+ if(!b||!nearby.has(b)||!edited||!b.clientWidth)return
+ const c=b.querySelector('canvas')||document.createElement('canvas')
+ const scale=Math.min(1,tileLimit(b)/Math.max(canvas.width,canvas.height))
+ c.width=Math.max(1,Math.round(canvas.width*scale));c.height=Math.max(1,Math.round(canvas.height*scale))
+ const g=c.getContext('2d');g.imageSmoothingQuality='high'
+ g.drawImage(canvas,0,0,c.width,c.height)
+ if(!c.parentNode)b.replaceChildren(c)
 }
+const tileJobs=new Set()
+let tileBusy=false
 function loadTile(b){
- if(b===sideSelected&&edited){liveTile();return}
- const img=new Image(),p=b.photo
- img.draggable=false
- img.onload=()=>{
-  if(!img.isConnected||!nearby.has(b))return
-  const c=framed(img,p,320)
-  const data=pixels(c)
-  c.getContext('2d').putImageData(grade(data,p.s,styles[p.s.preset],meter(data.data)),0,0)
-  b.replaceChildren(c)
- }
- b.replaceChildren(img);thumb(p,img)
+ if(b===sideSelected){liveTile();return}
+ tileJobs.add(b);runTile()
 }
+async function runTile(){
+ if(tileBusy)return
+ tileBusy=true
+ try{
+  for(const b of tileJobs){
+   tileJobs.delete(b)
+   if(!nearby.has(b)||b===sideSelected||!b.clientWidth)continue
+   const p=b.photo
+   try{
+    const img=await decode(p.file)
+    if(!nearby.has(b)||b===sideSelected){img.close?.();continue}
+    const [,,w,h]=bounds(p.rot%2?img.height:img.width,p.rot%2?img.width:img.height,p.s.crop)
+    const factor=Math.max(img.width,img.height)/Math.max(w,h)
+    const c=framed(img,p,Math.min(1440,Math.ceil(tileLimit(b)*factor)))
+    const data=pixels(c)
+    c.getContext('2d').putImageData(grade(data,p.s,styles[p.s.preset],meter(data.data)),0,0)
+    b.replaceChildren(c)
+   }catch{b.textContent='Indisponível'}
+   await new Promise(requestAnimationFrame)
+  }
+ }finally{tileBusy=false}
+}
+const tileResize=new ResizeObserver(entries=>{
+ for(const {target} of entries)if(nearby.has(target))loadTile(target)
+})
 const visibleTiles=new IntersectionObserver(items=>{
  for(const item of items){
   const b=item.target
   if(!b.isConnected)continue
-  if(item.isIntersecting){nearby.add(b);loadTile(b)}
-  else{nearby.delete(b);b.replaceChildren()}
+  if(item.isIntersecting){nearby.add(b);tileResize.observe(b)}
+  else{nearby.delete(b);tileResize.unobserve(b);tileJobs.delete(b);b.replaceChildren()}
  }
 },{root:sideList,rootMargin:'180px'})
 sideList.onpointerdown=e=>{
@@ -414,7 +435,7 @@ sideList.onpointerup=sideList.onpointercancel=sideList.onlostpointercapture=()=>
 sideList.addEventListener('click',e=>{if(skipTileClick&&e.detail){e.stopPropagation();skipTileClick=false}},true)
 function gallery(){
  if(sidePhotos!==photos||sideList.childElementCount!==photos.length+1){
-  sidePhotos=photos;visibleTiles.disconnect();nearby.clear();queue=[]
+  sidePhotos=photos;visibleTiles.disconnect();tileResize.disconnect();tileJobs.clear();nearby.clear();queue=[]
   sideList.replaceChildren()
   const frag=document.createDocumentFragment()
   photos.forEach((p,n)=>{
@@ -467,7 +488,7 @@ function commitCatalog(next){
 }
 function settingsFor(n,previous){
  const recipe=recipes.get(n)
- if(recipe)return {...structuredClone(recipe.settings),spots:previous.spots,retouch:previous.retouch}
+ if(recipe)return {...structuredClone(recipe.settings),spots:previous.spots,retouch:previous.retouch,skyMask:previous.skyMask}
  const next={...previous,preset:n,mix:100}
  delete next.basePreset
  return next
@@ -546,7 +567,7 @@ function folderForm(only=false){
    const id='recipe-'+crypto.randomUUID()
    const settings=structuredClone(current.s)
    delete settings.spots
-   delete settings.retouch;delete settings.upscale
+   delete settings.skyMask;delete settings.retouch;delete settings.upscale
    settings.basePreset=settings.basePreset||settings.preset
    settings.preset=id
    entry={name,id,settings,folder}
@@ -692,7 +713,14 @@ function rotate(turns=1){
  for(let i=0;i<turns;i++)for(const pt of current.s.spots||[])[pt.x,pt.y]=[1-pt.y,pt.x]
  for(let i=0;i<turns;i++){
  const c=current.s.crop
+ const m=current.s.skyMask
+ const turnMask=m&&m.geometry===skyGeometry(current.s)
  if(c){[c.x,c.y]=[1-c.y,c.x];if(c.r)c.r=1/c.r;[c.flip,c.vertical]=[c.vertical,c.flip];[c.pitch,c.yaw]=[c.yaw,-c.pitch]}
+ if(turnMask){
+  const src=readSky(m),dest=new Uint8Array(src.length)
+  for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)dest[x*m.h+m.h-y-1]=src[y*m.w+x]
+  m.runs=skyRuns(dest);[m.w,m.h]=[m.h,m.w];m.geometry=skyGeometry(current.s)
+ }
  for(const z of current.s.zones||[])[z.x,z.y,z.rx,z.ry]=[1-z.y,z.x,z.ry,z.rx]
  }
  current.rot=(current.rot+turns)%4
@@ -822,3 +850,122 @@ function advancedColor(){
 
 const expansionObserver=new MutationObserver(warmSlides)
 for(const el of [stage,document.querySelector('main')])expansionObserver.observe(el,{attributes:true,attributeFilter:['class']})
+
+// Grow a sky region from blue, cloudy or warm sunset pixels near the top.
+// Reject abrupt edges and isolated blue objects below the horizon.
+function detectSky({data:d,width:w,height:h}){
+ const mask=new Uint8Array(w*h),queue=new Int32Array(w*h),kind=new Uint8Array(w*h)
+ let head=0,tail=0
+ for(let j=0;j<w*h;j++){
+  const i=j*4,r=d[i],g=d[i+1],b=d[i+2],l=(r+2*g+b)/4
+  if(d[i+3]<128)continue
+  const spread=Math.max(r,g,b)-Math.min(r,g,b)
+  if(b>r+14&&b>=g-3&&g>r-8&&b>94)kind[j]=1
+  else if(spread<32&&l>133)kind[j]=2
+  else if(r>177&&g>124&&r>g+12&&g>b+7&&r-g<106&&b>55)kind[j]=3
+  const edge=j<w*Math.max(1,Math.floor(h*.09))||((j%w===0||j%w===w-1)&&j<w*h*.4)
+  if(kind[j]&&edge&&(kind[j]!==2||l>163)){
+   mask[j]=1;queue[tail++]=j
+  }
+ }
+ function visit(a,b){
+  if(!kind[b]||mask[b])return
+  const i=a*4,j=b*4
+  if(Math.max(Math.abs(d[i]-d[j]),Math.abs(d[i+1]-d[j+1]),Math.abs(d[i+2]-d[j+2]))>54)return
+  mask[b]=1;queue[tail++]=b
+ }
+ while(head<tail){
+  const j=queue[head++]
+  if(j%w)visit(j,j-1)
+  if(j%w<w-1)visit(j,j+1)
+  visit(j,j-w);visit(j,j+w)
+ }
+ if(tail<w*h*.004||tail>w*h*.96)mask.fill(0)
+ return mask
+}
+function openSky(){
+ if(!pic)return notify('Aguarde a foto carregar.')
+ const photo=current,s=photo.s,geometry=skyGeometry(s)
+ const old=s.skyMask?.geometry===geometry?s.skyMask:null
+ const frame=surface(baseCanvas,0,old?Math.max(old.w,old.h):1000,s.angle)
+ const raw=pixels(frame),w=raw.width,h=raw.height
+ const m={...old,w,h,geometry}
+ const base=grade(new ImageData(raw.data.slice(),w,h),{...s,skyMask:null},styles[s.preset],ev)
+ let mask=old&&old.w===w&&old.h===h?readSky(old):detectSky(raw)
+ show('Céu',`<div id="skyLab">
+ <div class="skyStage"><canvas id="skyImage" aria-label="Prévia da seleção do céu"></canvas></div>
+ <div class="skyControls">
+ <div class="skyRow"><button id="skyView">Máscara</button><button id="skyAdd">Adicionar</button><button id="skyErase">Apagar</button></div>
+ <div class="skyRow"><button id="skyAuto">Detectar</button><button id="skyClear">Limpar</button><button id="skyBack">Desfazer</button></div>
+ <small id="skyHint" role="status"></small>
+ <div id="skyRanges"></div></div>
+ <div class="skyRow skyEnd"><button id="skyDelete">Remover ajuste</button><button id="skyCancel">Cancelar</button><button id="skyApply">Aplicar</button></div></div>`)
+ const c=$('skyImage'),g=c.getContext('2d'),history=[]
+ c.width=w;c.height=h
+ let overlay=!old,tool=0,radius=3,last=null,request=0
+ function paintSky(){
+  request=0
+  if(!c.isConnected)return
+  const view=new ImageData(base.data.slice(),w,h)
+  applySky(view,m,mask,overlay);g.putImageData(view,0,0)
+  $('skyView').setAttribute('aria-pressed',overlay)
+  $('skyAdd').setAttribute('aria-pressed',tool===1)
+  $('skyErase').setAttribute('aria-pressed',tool===-1)
+  $('skyBack').disabled=!history.length
+  const empty=!mask.includes(1)
+  $('skyApply').disabled=empty
+  $('skyHint').textContent=empty?'Sem seleção. Use Adicionar e pinte o céu.':overlay?'A área vermelha indica a seleção. Ajuste com o pincel.':'Os controles afetam apenas a área selecionada.'
+ }
+ function refresh(){if(!request)request=requestAnimationFrame(paintSky)}
+ function saveMask(){history.push(mask.slice());if(history.length>8)history.shift()}
+ function brush(n){tool=tool===n?0:n;overlay=true;refresh()}
+ $('skyView').onclick=()=>{overlay=!overlay;tool=0;refresh()}
+ $('skyAdd').onclick=()=>brush(1);$('skyErase').onclick=()=>brush(-1)
+ $('skyAuto').onclick=()=>{saveMask();mask=detectSky(raw);overlay=true;refresh()}
+ $('skyClear').onclick=()=>{saveMask();mask.fill(0);tool=1;overlay=true;refresh()}
+ $('skyBack').onclick=()=>{if(history.length)mask=history.pop();overlay=true;refresh()}
+ function stroke(e){
+  const rect=c.getBoundingClientRect(),x=(e.clientX-rect.left)*w/rect.width,y=(e.clientY-rect.top)*h/rect.height
+  const r=Math.max(1,Math.min(w,h)*radius/100),[px,py]=last||[x,y]
+  const steps=Math.max(1,Math.ceil(Math.hypot(x-px,y-py)/(r*.5)))
+  for(let step=1;step<=steps;step++){
+   const cx=px+(x-px)*step/steps,cy=py+(y-py)*step/steps
+   for(let row=Math.max(0,Math.ceil(cy-r));row<=Math.min(h-1,cy+r);row++){
+    const dx=Math.sqrt(Math.max(0,r*r-(row-cy)**2))
+    const left=Math.max(0,Math.ceil(cx-dx)),right=Math.min(w,Math.floor(cx+dx)+1)
+    if(right>left)mask.fill(tool===1?1:0,row*w+left,row*w+right)
+   }
+  }
+  last=[x,y];refresh()
+ }
+ c.onpointerdown=e=>{if(!tool||!e.isPrimary)return;c.setPointerCapture(e.pointerId);saveMask();last=null;stroke(e)}
+ c.onpointermove=e=>{if(tool&&c.hasPointerCapture(e.pointerId))stroke(e)}
+ c.onlostpointercapture=()=>{last=null}
+ for(const [key,title] of Object.entries({radius:'Pincel',...groups.Luz,...groups.Cor})){
+  const l=document.createElement('label')
+  l.innerHTML='<span>'+title+'</span><output></output><input type="range" aria-label="'+title+' do céu">'
+  const input=l.lastChild,out=l.querySelector('output')
+  input.min=key==='radius'?1:-100;input.max=key==='radius'?15:100
+  input.value=key==='radius'?radius:m[key]||0
+  function sync(){
+   const v=+input.value
+   out.value=key==='exposure'?(v/50).toFixed(2)+' EV':v+(key==='radius'?'%':'')
+   input.style.setProperty('--p',100*(v-input.min)/(input.max-input.min)+'%')
+  }
+  input.oninput=()=>{sync();if(key==='radius')radius=+input.value;else{m[key]=+input.value;overlay=false;tool=0}refresh()}
+  input.ondblclick=()=>{input.value=key==='radius'?3:0;input.oninput()}
+  sync();$('skyRanges').append(l)
+ }
+ function finish(remove){
+  if(photo!==current||s!==current.s)return modal.close()
+  mark()
+  if(remove)delete s.skyMask
+  else s.skyMask={...m,runs:skyRuns(mask)}
+  record();modal.close();controls();change();refreshFocus();if(!sideLooks.hidden)fillLooks()
+ }
+ $('skyDelete').disabled=!s.skyMask
+ $('skyDelete').onclick=()=>finish(true)
+ $('skyCancel').onclick=()=>modal.close()
+ $('skyApply').onclick=()=>finish(false)
+ paintSky()
+}

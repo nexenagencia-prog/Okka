@@ -157,7 +157,7 @@ function measure(im){
 }
 function adaptive(master,p,a,b,opts){
  const s=structuredClone(master.s)
- for(const key of ['angle','crop','spots','radial','gradient','brush','portrait','zones','retouch','upscale'])s[key]=p.s[key]
+ for(const key of ['angle','crop','spots','radial','gradient','brush','skyMask','portrait','zones','retouch','upscale'])s[key]=p.s[key]
  const add=(k,v)=>s[k]=clamp(Math.round(s[k]+v),-100,100)
  if(opts.light){
  const delta=a.mid-b.mid
@@ -170,7 +170,7 @@ function adaptive(master,p,a,b,opts){
  add('temp',clamp((a.warm-b.warm)*.42,-17,17))
  add('tint',clamp((b.green-a.green)*.7,-14,14))}
  if(opts.skin)s.protect=true
- if(opts.crop&&!s.retouch&&!s.crop&&!s.spots?.length&&!s.gradient&&!s.radial&&!s.brush)
+ if(opts.crop&&!s.retouch&&!s.crop&&!s.spots?.length&&!s.skyMask&&!s.gradient&&!s.radial&&!s.brush)
  s.crop={r:master.s.crop?.r||0,x:clamp(.5+(b.x-a.x)*2),y:clamp(.5+(b.y-a.y)*2),zoom:1.045}
  return s
 }

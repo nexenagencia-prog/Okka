@@ -155,3 +155,28 @@ main nav #tools button{border-radius:8px}
  main nav #tools{padding:3px;justify-content:space-between}
  main nav #tools button{flex:1;min-width:0;height:40px;padding:0;border:none}
 }
+aside #tiles .tile :is(img,canvas){object-fit:contain;object-position:center;transform:none;image-rendering:auto}
+#panel #lightTools #selectSky{justify-content:flex-start;background:none;color:var(--ink);padding:9px 1px;font-size:13px;border-radius:0;border-top:1px solid var(--divider)}
+#selectSky:before{content:'';width:15px;height:8px;border:1.4px solid currentColor;border-radius:9px 9px 4px 4px}
+#selectSky:after{content:'›';margin-left:auto;font-size:17px}
+#modal:has(#skyLab){width:min(1050px,96vw);padding:14px;max-height:96dvh;overflow:auto}
+#modal:has(#skyLab)>.row{position:static;padding:0}
+#modal:has(#skyLab) article{display:block;margin-top:10px}
+#skyLab{display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto;gap:12px;height:min(74dvh,730px)}
+.skyStage{display:grid;place-items:center;min-height:0;min-width:0;background:#101011;border-radius:10px;overflow:hidden;grid-template:100% / 100%}
+#modal #skyImage{width:auto;height:auto;max-width:100%;max-height:100%;touch-action:none;cursor:crosshair}
+.skyControls{overflow:auto;min-height:0;overscroll-behavior:contain;padding-right:5px}
+#modal .skyRow{display:flex;gap:5px;margin-bottom:6px}
+#modal #skyLab button{flex:1;min-width:0;background:var(--key);color:var(--ink);padding:7px 3px;border-radius:7px;font-size:12px;min-height:36px}
+#modal #skyLab button:disabled{opacity:.4}
+#modal #skyLab button[aria-pressed=true],#modal #skyLab #skyApply{color:var(--paper);background:var(--ink)}
+#skyHint{display:block;color:var(--muted);padding:4px;line-height:1.35}
+#skyRanges label{display:grid;grid-template-columns:1fr auto;border-top:1px solid var(--line);font-size:13px;padding:8px 5px 2px}
+#skyRanges output{font-variant-numeric:tabular-nums}
+#modal #skyRanges input{width:100%;grid-column:1/-1}
+#skyLab .skyEnd{grid-column:1/-1;margin:0}
+@media(max-width:720px) and (orientation:portrait){
+ #skyLab{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr) auto;height:78dvh;gap:8px}
+ #modal #skyLab button{min-height:40px}
+}
+@media(max-height:500px){#skyLab{height:calc(94dvh - 86px);grid-template-columns:minmax(0,1fr) 245px}}

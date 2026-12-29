@@ -99,6 +99,7 @@ function options(){
   button(el,'Concluir',()=>focusMode(false),true).id='finishSpot'
   note('Toque na mancha ou arraste o círculo e solte para corrigir.')
  }else if(mode==='grad'){
+  button(el,'Selecionar céu',openSky)
   const select=document.createElement('select')
   select.setAttribute('aria-label','Tipo de máscara')
   for(const [key,title] of Object.entries({radial:'Radial',gradient:'Degradê linear',brush:'Pincel'}))select.add(new Option(title,key))

@@ -96,6 +96,7 @@ function grade(pic,s,ref,ev){
  if(s.glare)reduceGlare(pic)
  if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
  if(s.retouch)retouchPortrait(pic,s.retouch)
+ if(s.skyMask&&s.skyMask.geometry===skyGeometry(s))applySky(pic,s.skyMask)
  if(ref?.filmGrain && s.mix>0){
   // Repeatable luminance grain, attenuated at both ends of the tone scale.
   const strength=ref.filmGrain*clamp(s.mix/100)
@@ -539,6 +540,44 @@ function applyEditorial(d,f,t,mask,layer,w){
    const chroma=(y-src)*(matte?.23:.09)
    const adj=light+color+chroma+local+texture+grain
    d[a]=src+strength*adj*clamp((adj>0?255-src:src)/23)
+  }
+ }
+}
+
+// A normalized run-length mask keeps preview, project and export aligned.
+function skyRuns(mask){
+ const runs=[]
+ for(let i=0;i<mask.length;){
+  if(!mask[i]){i++;continue}
+  const start=i
+  while(mask[i])i++
+  runs.push(start,i)
+ }
+ return runs
+}
+function readSky(m){
+ const mask=new Uint8Array(m.w*m.h)
+ for(let i=0;i<m.runs.length;i+=2)mask.fill(1,m.runs[i],m.runs[i+1])
+ return mask
+}
+function skyGeometry(s){return JSON.stringify([s.crop||null,s.angle||0])}
+function applySky({data:d,width:w,height:h},m,mask=readSky(m),overlay=false){
+ const {exposure=0,light=0,contrast=0,high=0,shadow=0,sat=0,temp=0,tint=0,vib=0}=m
+ const gain=2**(exposure/50),slope=2**(contrast/100)
+ for(let y=0;y<h;y++){
+  const fy=clamp((y+.5)*m.h/h-.5,0,m.h-1),iy=Math.floor(fy),dy=fy-iy
+  const a=iy*m.w,b=Math.min(iy+1,m.h-1)*m.w
+  for(let x=0;x<w;x++){
+   const fx=clamp((x+.5)*m.w/w-.5,0,m.w-1),j=Math.floor(fx),k=Math.min(j+1,m.w-1),dx=fx-j
+   const t=(mask[a+j]*(1-dx)+mask[a+k]*dx)*(1-dy)+(mask[b+j]*(1-dx)+mask[b+k]*dx)*dy
+   if(!t)continue
+   const i=(y*w+x)*4,r=d[i],g=d[i+1],blue=d[i+2],l=.25*r+.65*g+.1*blue
+   const v=(l*gain-118)*slope+118+light*.82+shadow*(1-l/255)**3*1.25+high*(l/255)**3*1.25
+   const c=1+sat/100+vib/100*(1-(Math.max(r,g,blue)-Math.min(r,g,blue))/255)
+   d[i]+=t*(v+(r-l)*c+temp*.6+tint*.2-r)
+   d[i+1]+=t*(v+(g-l)*c-tint*.48-g)
+   d[i+2]+=t*(v+(blue-l)*c-temp*.62+tint*.2-blue)
+   if(overlay){d[i]+=(255-d[i])*.55*t;d[i+1]*=1-.48*t;d[i+2]*=1-.36*t}
   }
  }
 }
