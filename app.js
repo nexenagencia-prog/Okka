@@ -592,7 +592,7 @@ function openCollection(key){
 }
 function buildFolderStrip(){
  folderStrip.replaceChildren()
- for(const {name,id} of [{name:'Todos',id:'*'},{name:'Cinema 08',id:'neo08'},{name:'Cinema F',id:'filmF'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
+ for(const {name,id} of [{name:'Todos',id:'*'},{name:'CAM',id:'cam'},{name:'Cinema 08',id:'neo08'},{name:'Cinema F',id:'filmF'},{name:'Cinema 2026',id:'season'},{name:'Meus presets',id:''},...catalog.folders]){
   const b=button(folderStrip,name,()=>openCollection(id))
   b.dataset.folder=id
   b.title=id==='*'?'Todos os presets':name
@@ -631,7 +631,7 @@ function folderForm(only=false){
   if(only||folder==='+'){
    const name=field.value.trim().normalize('NFC')
    if(!name)return fail('Digite o nome da pasta.')
-   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cinema f','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
+   if(next.folders.some(f=>f.name.toLowerCase()===name.toLowerCase())||['todos','todos os presets','meus presets','cam','cinema f','cinema 2026'].includes(name.toLowerCase()))return fail('Já existe uma pasta com esse nome.')
    folder=crypto.randomUUID();next.folders.push({id:folder,name})
   }
   let entry
@@ -677,7 +677,7 @@ function renderPresets(){
    keys.length=0
    if(folder==='neo08')keys.push(...cinema08.map(row=>row[0]))
    if(folder==='filmF')keys.push(...filmFKeys)
-   if(folder==='season')keys.push(...seasonKeys)
+   if(folder==='season'||folder==='cam')keys.push(...seasonKeys.filter(key=>isCam(key)===(folder==='cam')))
   }
   if(folder==='*'||!folder)keys.push(...customNames().reverse())
   keys.push(...catalog.entries.filter(e=>folder==='*'||folder===e.folder).reverse().map(e=>e.id))

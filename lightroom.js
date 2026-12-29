@@ -92,6 +92,7 @@ function registerLook(id,title,detail,look,keys){
  while(Object.hasOwn(styles,id))id+='·'
  names[id]=title;styles[id]={look};cinemaInfo.set(id,detail);keys.push(id)
 }
+function isCam(key){return /^CAM \d{2}$/.test(names[key])}
 function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
@@ -118,7 +119,7 @@ function xmpFor(i){
   return '<'+tag+'><rdf:Seq>'+look.curves[j].map((v,k)=>'<rdf:li>'+[0,64,128,191,255][k]+', '+v+'</rdf:li>').join('')+'</rdf:Seq></'+tag+'>'
  }).join('')
  return new Blob(['<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="'+rdf+'"><rdf:Description rdf:about="" xmlns:crs="'+crs+'" ',
- Object.entries(attrs).map(([k,v])=>'crs:'+k+'="'+v+'"').join(' '),'>',alt('Name',names[key]),alt('Group','Okka Cinema 2026'),curves,'</rdf:Description></rdf:RDF></x:xmpmeta>'],{type:'application/rdf+xml'})
+ Object.entries(attrs).map(([k,v])=>'crs:'+k+'="'+v+'"').join(' '),'>',alt('Name',names[key]),alt('Group',isCam(key)?'CAM':'Okka Cinema 2026'),curves,'</rdf:Description></rdf:RDF></x:xmpmeta>'],{type:'application/rdf+xml'})
 }
 function parseLook(xml,fileName){
  if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('XML inválido')
@@ -167,19 +168,30 @@ $('xmpImport').onclick=()=>{
  show('Importar presets XMP',`<div id="lrMenu"><button class="on" id="pickXmp">Escolher arquivos .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
  <p>Selecione um ou mais arquivos do dispositivo. O Okka aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
- <label for="lrSelect">Cinema 2026</label><select id="lrSelect"></select><p id="lrNote"></p>
- <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar os ${seasonData.length} .zip</button></div>
+ <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
+ <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar coleção .zip</button></div>
  <small>Interpretações originais do Okka. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
- seasonData.forEach(([name],i)=>list.add(new Option(name,i)))
- list.selectedIndex=Math.max(0,seasonKeys.indexOf(current.s.preset))
- list.onchange=()=>{$('lrNote').textContent=cinemaInfo.get(seasonKeys[list.selectedIndex])}
- list.onchange()
- $('lrOne').onclick=()=>download(xmpFor(list.selectedIndex),names[seasonKeys[list.selectedIndex]]+'.xmp')
+ const group=$('lrGroup')
+ group.value=activeFolder==='cam'||(activeFolder!=='season'&&isCam(current.s.preset))?'cam':'season'
+ const selected=()=>Number(list.value)
+ list.onchange=()=>{$('lrNote').textContent=cinemaInfo.get(seasonKeys[selected()])}
+ group.onchange=()=>{
+  list.replaceChildren()
+  for(const [i,key] of seasonKeys.entries()){
+   if(isCam(key)===(group.value==='cam'))list.add(new Option(names[key],i))
+  }
+  const index=seasonKeys.indexOf(current.s.preset)
+  if(index>=0&&isCam(current.s.preset)===(group.value==='cam'))list.value=String(index)
+  $('lrZip').textContent='Baixar os '+list.options.length+' .zip'
+  list.onchange()
+ }
+ group.onchange()
+ $('lrOne').onclick=()=>download(xmpFor(selected()),names[seasonKeys[selected()]]+'.xmp')
  $('lrZip').onclick=async()=>{
-  const zip=archive()
-  for(const [i,key] of seasonKeys.entries())await zip.add(names[key]+'.xmp',xmpFor(i))
-  download(zip.finish(),'Okka-Cinema-2026.zip')
+  const zip=archive(),file=group.value==='cam'?'CAM.zip':'Okka-Cinema-2026.zip'
+  for(const i of Array.from(list.options,o=>Number(o.value)))await zip.add(names[seasonKeys[i]]+'.xmp',xmpFor(i))
+  download(zip.finish(),file)
  }
  pick.onclick=()=>input.click()
  input.onchange=async()=>{
