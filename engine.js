@@ -122,7 +122,18 @@ function grade(pic,s,ref,ev){
  return pic
 }
 if(typeof document==='undefined')onmessage=({data:p})=>{
- grade(p.pic,p.s,p.ref,p.ev)
+ if(p.camera==='table'){
+  const data=cameraTable(p.s,p.ref)
+  postMessage(data,[data.buffer]);return
+ }
+ if(p.camera==='grid'){
+  const grid=transferGrid(p.pic.data,p.ref.curves,p.ref.refine)
+  postMessage(grid,grid?[grid.buffer]:[]);return
+ }
+ if(p.camera==='pixels'){
+  if(p.refresh||!previewTable)previewTable=packTable(cameraTable(p.s,p.ref))
+  applyTable(p.pic,previewTable,p.grain)
+ }else grade(p.pic,p.s,p.ref,p.ev)
  postMessage(p.pic,[p.pic.data.buffer])
 }
 
@@ -147,9 +158,9 @@ function colorProfile(d){
  const rgb=sampleRGB(d)
  return {curves:axes.map(axis=>quantiles(rgb,axis).map(Math.round))}
 }
-function transfer(d,curves,mix,refine=false){
+function transferGrid(d,curves,refine){
  const samples=sampleRGB(d)
- if(samples.length<12||!mix)return
+ if(samples.length<12)return
  const grid=new Float32Array(17**3*3)
  for(let i=0;i<grid.length;i+=3){
   const n=i/3
@@ -178,6 +189,12 @@ function transfer(d,curves,mix,refine=false){
    rgb[i]+=a*v;rgb[i+1]+=b*v;rgb[i+2]+=c*v
   }
  }
+ return grid
+}
+function transfer(d,curves,mix,refine=false){
+ if(!mix)return
+ const grid=transferGrid(d,curves,refine)
+ if(!grid)return
  for(let i=0;i<d.length;i+=4){
   const r=d[i],g=d[i+1],b=d[i+2],u=(r&15)/16,v=(g&15)/16,w=(b&15)/16
   const start=3*((r>>4)+17*(g>>4)+289*(b>>4))
@@ -594,6 +611,43 @@ function applySky({data:d,width:w,height:h},m,mask=readSky(m),overlay=false){
    d[i+1]+=t*(v+(g-l)*c-tint*.48-g)
    d[i+2]+=t*(v+(blue-l)*c-temp*.62+tint*.2-blue)
    if(overlay){d[i]+=(255-d[i])*.55*t;d[i+1]*=1-.48*t;d[i+2]*=1-.36*t}
+  }
+ }
+}
+
+// Bake only pixel-local operations. Neighbourhood filters still use grade().
+function cameraTable(s,ref){
+ const pic=new ImageData(65*65,65),d=pic.data
+ for(let i=0,j=0;i<d.length;i+=4,j++){
+  d[i]=j%65*4;d[i+1]=Math.floor(j/65)%65*4;d[i+2]=Math.floor(j/4225)*4;d[i+3]=255
+ }
+ grade(pic,s,ref?{...ref,filmGrain:0}:ref,0)
+ return d
+}
+// Tetrahedral interpolation without WebGL. Four weights add to four, so
+// ten bits per component suffice, including the interpolation accumulator.
+let previewTable
+function packTable(d){
+ const table=new Uint32Array(d.length/4)
+ for(let i=0,j=0;i<d.length;i+=4,j++)table[j]=d[i]|d[i+1]<<10|d[i+2]<<20
+ return table
+}
+function applyTable(pic,table,grain){
+ const d=pic.data
+ let seed=1779033703
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i],g=d[i+1],b=d[i+2],p=(r>>2)+65*(g>>2)+4225*(b>>2)
+  let a=r===255?4:r&3,c=g===255?4:g&3,e=b===255?4:b&3,x=1,y=65,z=4225,t
+  if(a<c){t=a;a=c;c=t;t=x;x=y;y=t}
+  if(c<e){t=c;c=e;e=t;t=y;y=z;z=t}
+  if(a<c){t=a;a=c;c=t;t=x;x=y;y=t}
+  const v=table[p]*(4-a)+table[p+x]*(a-c)+table[p+x+y]*(c-e)+table[p+4291]*e
+  d[i]=(v&1023)*.25;d[i+1]=((v>>>10)&1023)*.25;d[i+2]=(v>>>20)*.25
+  if(grain){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   const l=(d[i]+2*d[i+1]+d[i+2])/1020
+   const n=(((seed>>>24)+((seed>>>16)&255)+((seed>>>8)&255))-382.5)/128*grain*(.25+3*l*(1-l))
+   d[i]+=n;d[i+1]+=n;d[i+2]+=n
   }
  }
 }
