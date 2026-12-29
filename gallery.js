@@ -6,8 +6,8 @@ function bytes(n){
 }
 const dialog=document.createElement('dialog');dialog.id='gallery';dialog.setAttribute('aria-label','Galeria')
 dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Salvar todas</button><button id="gNew">＋ Nova pasta</button></div><div class="gInside"><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
-document.body.append(dialog)
-const spaceBtn=button($('bar'),'Space',()=>openGallery(true))
+mat.append(dialog)
+const spaceBtn=button($('bar'),'Space',()=>{if(!busy)inlineGallery()?spaceHome():openGallery(true)})
 spaceBtn.id='spaceBtn';spaceBtn.title='Space · Pastas para clientes'
 $('neoBrand').after(spaceBtn)
 
@@ -18,13 +18,15 @@ document.body.append(quick)
 const galleryBtn=$('projects')
 galleryBtn.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>Galeria</span>'
 galleryBtn.title='Galeria'
+galleryBtn.setAttribute('aria-controls','gallery')
+galleryBtn.setAttribute('aria-expanded','false')
 $('tools').prepend(galleryBtn)
 const chooser=button(paneSwitch,'',openQuick)
 chooser.id='chooseGallery'
 chooser.setAttribute('aria-haspopup','dialog')
 chooser.innerHTML='<span>Escolher galeria</span><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>'
 chooser.firstChild.after($('folderName'))
-$('projects').onclick=()=>{quick.close();openGallery(false)}
+galleryBtn.onclick=()=>{if(dialog.open){if(!busy)dialog.close()}else openGallery(false)}
 const search=quick.querySelector('input'),rows=quick.querySelector('section')
 let projectsList=[],validatedOnly=false
 function positionQuick(){
@@ -84,17 +86,21 @@ async function openQuick(){
   drawQuick()
  }catch{rows.textContent='Não foi possível carregar as pastas.'}
 }
+async function preserveDraft(folders){
+   if(!project&&photos.some(a=>snap(a)!==snap(item(a.file,a.name)))){
+    let name='Rascunho',i=1
+    while(folders.some(f=>norm(f.name)===norm(name)))name='Rascunho '+(++i)
+    const draft=await storeCopy(name,photos,index)
+    folders.unshift(draft)
+    notify('Edição salva na Galeria · '+name)
+   }
+}
 async function changeProject(p){
  if(quick.inert)return
  quick.inert=true
  try{
   if(project?.id!==p.id){
-   if(!project&&photos.some(a=>snap(a)!==snap(item(a.file,a.name)))){
-    let name='Rascunho',i=1
-    while(projectsList.some(f=>norm(f.name)===norm(name)))name='Rascunho '+(++i)
-    await storeCopy(name,photos,index)
-    notify('Edição salva na Galeria · '+name)
-   }
+   await preserveDraft(projectsList)
    if(await flush()===false)throw Error()
    const fresh=await read('projects',p.id),list=await loadFolderFiles(fresh)
    if(!list.length)throw Error()
@@ -155,7 +161,7 @@ function draw(){
  grid.replaceChildren()
  for(const p of rows){
   const active=project?.id===p.id
-  const card=button(grid,'',()=>openFolder(p))
+  const card=button(grid,'',()=>browse(p))
   card.className='gCard'
   const id=p.slot===-1?Array.from(p.id).reduce((a,c)=>a+c.charCodeAt(0),0)%9:p.slot
   card.dataset.color=id
@@ -182,7 +188,7 @@ async function saveFolder(name,list,n){
  if(!db)throw Error()
  if(all.some(p=>norm(p.name)===norm(name)))throw Error('duplicate')
  const saved=await storeCopy(name,list,n)
- all.unshift(saved);$('gForm').hidden=true;summary();draw();openFolder(saved)
+ all.unshift(saved);$('gForm').hidden=true;summary();draw();await linkAlbum(saved,true);openFolder(saved)
 }
 async function storeCopy(name,list,n){
  const p={id:crypto.randomUUID(),name},copies=[],fresh=[]
@@ -234,6 +240,41 @@ async function preview(p,i,host,max,id){
   if(id===version){c.setAttribute('aria-label',a.name);host.replaceChildren(c)}
  }catch{if(id===version)host.textContent='Foto indisponível'}
 }
+// The inspector and filmstrip follow a browsed album. Defer index-only
+// saves until exit so marking a favorite uses the same gallery revision.
+function inlineGallery(){return dialog.open&&!dialog.matches(':modal')}
+function holdIndex(){
+ clearTimeout(saveTimer);saveTimer=0
+}
+async function rememberPosition(){
+ const old=all.find(p=>p.id===project?.id)
+ if(!old||old.index===index)return
+ const next={...old,index,updated:Date.now()}
+ await commitAlbum(old,next)
+ Object.assign(old,next)
+}
+async function linkAlbum(p,justSaved=false){
+ if(!inlineGallery()||picking||project?.id===p.id)return
+ const list=await loadFolderFiles(p)
+ if(!list.length)throw Error()
+ await rememberPosition()
+ if(!justSaved)await preserveDraft(all)
+ activate(p,list,Math.min(p.index||0,list.length-1))
+ holdIndex()
+ closeCollection();switchPane(false)
+}
+async function browse(p){
+ if(busy||!p)return
+ lock(true)
+ try{
+  await linkAlbum(p)
+  const n=p.id===project?.id?index:p.index||0
+  openFolder(p,Math.floor(n/12)*12)
+ }catch{
+  if(inside.hidden)album.querySelector('.albumBar span').textContent='Não foi possível abrir a pasta.'
+  else msg.textContent='Não foi possível abrir a pasta. Verifique o armazenamento.'
+ }finally{lock(false)}
+}
 function openFolder(p,start=0){
  if(folder?.id!==p.id){filesSelected.clear();picking=picking||!!destination}
  msg.textContent=''
@@ -252,12 +293,12 @@ function openFolder(p,start=0){
  switcher.setAttribute('aria-label','Trocar de pasta')
  for(const row of all)switcher.add(new Option(row.name,row.id))
  switcher.value=p.id
- switcher.onchange=()=>openFolder(all.find(f=>f.id===switcher.value))
+ switcher.onchange=()=>browse(all.find(f=>f.id===switcher.value))
  actions.append(switcher)
  if(!picking){
   button(actions,'Abrir no editor',async()=>{
    lock(true)
-   try{const list=await loadFolderFiles(p);activate(p,list,Math.min(p.index||0,list.length-1));dialog.close()}
+   try{await editFromGallery(p,p.id===project?.id?index:Math.min(p.index||0,p.items.length-1))}
    catch{bar.firstChild.textContent='Não foi possível abrir a pasta.'}finally{lock(false)}
   })
   button(actions,'Selecionar para Space',()=>{picking=true;openFolder(p,start)},true).id='pickSpace'
@@ -282,6 +323,7 @@ function openFolder(p,start=0){
    actions.children[2].textContent=filesSelected.size===p.items.length?'Desmarcar todas':'Todas'
   })
   if(picking)b.setAttribute('aria-pressed',filesSelected.has(i))
+  else if(project?.id===p.id&&index===i)b.setAttribute('aria-current','true')
   b.innerHTML='<span>Carregando…</span><small></small>';b.lastChild.textContent=(p.items[i].favorite?'★ ':'')+p.items[i].name
   jobs.push(()=>preview(p,i,b.firstChild,500,id))
  }
@@ -388,7 +430,21 @@ const trash=button($('photoBottom'),'',async()=>{
 trash.id='deletePhoto';trash.title='Excluir foto';trash.setAttribute('aria-label',trash.title)
 trash.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>'
 $('rotatePhoto').before(trash)
+async function editFromGallery(p,i){
+ if(project?.id!==p.id){
+  const list=await loadFolderFiles(p)
+  await preserveDraft(all)
+  activate(p,list,i)
+ }else if(index!==i)openPhoto(i)
+ closeCollection();switchPane(false)
+ dialog.close()
+ if(!desktop.matches)stage.scrollIntoView({block:'nearest'})
+}
 function showImage(p,i){
+ folder=p
+ if(inlineGallery()&&project?.id===p.id&&index!==i){
+  openPhoto(i);holdIndex()
+ }
  const id=++version;selected=i;page=Math.floor(i/12)*12
  trail('Fotos')
  album.innerHTML='<div class="albumBar"><span></span><button id="gPrev" aria-label="Anterior">‹</button><button id="gNext" aria-label="Próxima">›</button></div><div id="gPhoto">Preparando foto…</div><div class="albumBar"><span role="status"></span><button id="gEdit">Editar</button><button id="gDownload">Baixar PNG</button></div>'
@@ -398,7 +454,7 @@ function showImage(p,i){
  const status=album.lastChild.firstChild,save=$('gDownload')
  $('gEdit').onclick=async()=>{
   lock(true)
-  try{const list=await loadFolderFiles(p);activate(p,list,i);dialog.close()}
+  try{await editFromGallery(p,i)}
   catch{status.textContent='Não foi possível abrir a edição.'}finally{lock(false)}
  }
  const bar=album.lastChild,a=p.items[i]
@@ -446,11 +502,17 @@ $('gBack').onclick=back
 dialog.oncancel=e=>{e.preventDefault();back()}
 dialog.onkeydown=e=>{
  e.stopPropagation()
+ if(e.key==='Escape'&&inlineGallery()){e.preventDefault();back();return}
+ if(e.target.matches('input,select,textarea'))return
  if(selected<0||busy)return
  if(e.key==='ArrowLeft')$('gPrev').click()
  if(e.key==='ArrowRight')$('gNext').click()
 }
-dialog.onclose=()=>{spaceReset();trail("Editor");filesSelected.clear();picking=false;version++;album.replaceChildren();album.hidden=true;inside.hidden=false;folder=null;selected=-1;heading.textContent='Galeria';$('gSave').hidden=$('gNew').hidden=false}
+dialog.onclose=()=>{
+ if(dialog.open)return
+ galleryBtn.setAttribute('aria-expanded','false')
+ if(project&&!saveTimer&&all.some(p=>p.id===project.id&&index!==p.index))scheduleSave()
+ spaceReset();trail("Editor");filesSelected.clear();picking=false;version++;album.replaceChildren();album.hidden=true;inside.hidden=false;folder=null;selected=-1;heading.textContent='Galeria';$('gSave').hidden=$('gNew').hidden=false}
 $('gNew').onclick=()=>{dialog.close();importFiles()}
 let single=false
 function copyForm(one){
@@ -463,9 +525,39 @@ $('gSave').onclick=()=>copyForm(false)
 $('gCancel').onclick=()=>{$('gForm').hidden=true;msg.textContent=''}
 $('gForm').onsubmit=e=>{e.preventDefault();const name=$('gName').value.trim();if(name)perform(()=>saveFolder(name,single?[current]:photos,single?0:index))}
 
+// Return to the active photo before an editor control handles the event.
+function resumeEditor(e){
+ if(!inlineGallery()||dialog.contains(e.target)||galleryBtn.contains(e.target)||spaceBtn.contains(e.target))return
+ if(!e.target.closest('#tools,#panel,aside,#bar,#help,#touchTools'))return
+ if(busy){e.preventDefault();e.stopImmediatePropagation();return}
+ dialog.close()
+}
+for(const type of ['click','input','change'])document.addEventListener(type,resumeEditor,true)
+window.addEventListener('keydown',e=>{
+ if(!inlineGallery()||dialog.contains(e.target))return
+ if(e.key==='Escape'||e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault();e.stopImmediatePropagation()
+  if(e.key==='Escape')back()
+  else if(selected>=0&&!busy)$(e.key==='ArrowLeft'?'gPrev':'gNext').click()
+ }
+},true)
+window.addEventListener('drop',e=>{
+ if(!inlineGallery())return
+ if(busy){e.stopImmediatePropagation();e.preventDefault()}else dialog.close()
+},true)
 function openGallery(toSpace){
  if(busy||dialog.open)return
- trail("Editor");dialog.showModal();dialog.scrollTop=0;grid.replaceChildren();$('gForm').hidden=true;$('gSearch').value='';$('gOrder').value='date'
+ if(!toSpace){
+  if(main.classList.contains('wide'))wideEdit(false)
+  if(focusing()||main.classList.contains('sideMask'))focusMode(false)
+  stage.classList.remove('full','zoomed')
+  if(modal.open)modal.close()
+  if($('rt')?.open)$('rt').finishEditing()
+  galleryBtn.setAttribute('aria-expanded','true')
+  dialog.show()
+  if(!desktop.matches)$('bar').scrollIntoView({block:'start'})
+ }else dialog.showModal()
+ trail("Editor");dialog.scrollTop=0;grid.replaceChildren();$('gForm').hidden=true;$('gSearch').value='';$('gOrder').value='date'
  perform(async()=>{
   if(!db||await flush()===false)throw Error()
   all=await read('projects')
@@ -505,12 +597,23 @@ function spaceReset(){
  spaceView.hidden=true;spaceView.replaceChildren();goSpace.hidden=false
 }
 function spaceScreen(mode,title,label){
+ if(inlineGallery()){
+  dialog.close();dialog.showModal()
+  galleryBtn.setAttribute('aria-expanded','false')
+ }
  version++;spaceMode=mode;selected=-1
  heading.textContent=title;trail(label)
  inside.hidden=album.hidden=goSpace.hidden=$('gSave').hidden=$('gNew').hidden=true
  spaceView.hidden=false;spaceView.replaceChildren();dialog.scrollTop=0
 }
+function returnToCenter(){
+ if(!dialog.matches(':modal')||main.matches('.focused,.wide,.touchStudio')||stage.matches('.full'))return
+ dialog.close();dialog.show()
+ galleryBtn.setAttribute('aria-expanded','true')
+ if(!desktop.matches)$('bar').scrollIntoView({block:'start'})
+}
 function choosePhotos(id=''){
+ returnToCenter()
  spaceReset();destination=id
  folder=null;selected=-1;filesSelected.clear();picking=true
  inside.hidden=false;album.hidden=true;goSpace.hidden=false
@@ -520,6 +623,7 @@ function choosePhotos(id=''){
  else if(all.length)msg.textContent='Escolha uma pasta e selecione as fotos para o Space.'
 }
 async function spaceBack(){
+ if(spaceMode!=='edit')returnToCenter()
  if(spaceMode==='create'){spaceView.hidden=true;openFolder(folder,page);return}
  if(spaceMode==='edit'){
   if(dirty&&!await saveSpace())return
