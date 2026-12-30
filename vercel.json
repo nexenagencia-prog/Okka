@@ -19,6 +19,16 @@
       "source": "/nives/:path*",
       "destination": "/",
       "permanent": false
+    },
+    {
+      "source": "/stu",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/stu/:path*",
+      "destination": "/",
+      "permanent": false
     }
   ],
   "crons": [

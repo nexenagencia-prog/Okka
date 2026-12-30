@@ -483,7 +483,7 @@ function showImage(p,i){
    worker=new Worker('engine.js')
    const blob=await render(entry,worker,{kind:a.s.upscale?'enlarge':'extreme',png:mode==='png'})
    if(version!==id)return
-   const name=a.name.replace(/\.[^.]+$/,'')+'-NIVES.'+(mode==='png'?'png':'jpg')
+   const name=a.name.replace(/\.[^.]+$/,'')+'-STU.'+(mode==='png'?'png':'jpg')
    if(mode!=='share'){download(blob,name);status.textContent='Download solicitado';return}
    const data={files:[new File([blob],name,{type:blob.type})]}
    if(!navigator.share||!navigator.canShare?.(data)){
@@ -977,7 +977,7 @@ async function editSpace(f){
  spaceDoc=f;proofIndex=0;dirty=false
  spaceView.innerHTML=`<div class="spaceTop"><h2>Prévia do cliente</h2><button id="proofMore">＋ Adicionar fotos</button></div>
  <div id="proofLayout"><div><div id="proofStage"></div><div class="proofNav"><button id="proofPrev" aria-label="Foto anterior">‹</button><span id="proofNumber"></span><button id="proofNext" aria-label="Próxima foto">›</button><button id="proofDrop">Remover da pasta</button></div></div>
- <section id="proofSettings"><label>Apresentação ao cliente<select id="proofPresentation"><option value="editorial">Editorial · fundo claro</option><option value="classic">Clássica · fundo escuro</option></select></label><label class="markSwitch"><input type="checkbox" id="proofMark"> Marca-d’água em todas as fotos</label>
+ <section id="proofSettings"><label>Apresentação ao cliente<select id="proofPresentation"><option value="editorial">Editorial · grade e apresentação</option><option value="classic">Clássica · fundo escuro</option></select></label><label class="markSwitch"><input type="checkbox" id="proofMark"> Marca-d’água em todas as fotos</label>
  <div class="markModes"><button id="proofGiant">Gigante</button><button id="proofRepeat">Repetida</button></div>
  <label>Texto da marca<input id="markText" maxlength="42" placeholder="PRÉVIA"></label>
  <label class="logoLabel">Ou usar um logo<input id="proofLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -1126,7 +1126,7 @@ function actions(all){
  }
  tile('save',all?'Selecionar e salvar na Galeria':'Salvar cópia na Galeria','Galeria local',()=>saveGalleryCopy(!all))
  tile('download',all?'Baixar todas em ZIP':'Baixar foto',all?'JPEG · ZIP':'JPEG · Original',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
-  folder:folderSafe(project?.name||'NIVES')||'NIVES',individualSize:true
+  folder:folderSafe(project?.name||'STU')||'STU',individualSize:true
  }))
  if(all)tile('sync','Aplicar efeito em todas','Em todas',()=>$('apply').click())
  else tile('send','Enviar foto',navigator.share?'Compartilhar':'Baixar JPEG',()=>batch([current],navigator.share?'share':'one',null,{individualSize:true}))

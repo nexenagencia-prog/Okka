@@ -38,7 +38,7 @@ module.exports=async(req,res)=>{
    await blob.put('links/'+id+'.json',JSON.stringify({count,title,expires,presentation:presentation==='editorial'?'editorial':'classic'}),{...opts,contentType:'application/json'})
    return res.json({owner:secret,key:id,expires})
   }
-  const id=op==='read'?key:valid(owner)?owner.slice(0,16)+hash(owner).slice(0,48):null
+  const id=['read','thumb'].includes(op)?key:valid(owner)?owner.slice(0,16)+hash(owner).slice(0,48):null
   if(!valid(id))return fail(404)
   if(op==='remove'){await remove(blob,id);return res.json({ok:true})}
   const read=path=>blob.get(path,{access:'private',useCache:false})
@@ -61,10 +61,12 @@ module.exports=async(req,res)=>{
    await blob.put(path,bytes,{...opts,contentType:'image/jpeg'})
    return res.json({ok:true})
   }
-  if(op!=='read')return fail(400)
+  if(!['read','thumb'].includes(op))return fail(400)
   const img=await read(path)
   if(!img?.stream)return fail(404)
   res.setHeader('Content-Type','image/jpeg')
-  return res.end(Buffer.from(await new Response(img.stream).arrayBuffer()))
+  const bytes=Buffer.from(await new Response(img.stream).arrayBuffer())
+  if(op==='thumb')return res.end(await sharp(bytes,{limitInputPixels:1280*1280}).resize({width:360,height:360,fit:'inside',withoutEnlargement:true}).jpeg({quality:77}).toBuffer())
+  return res.end(bytes)
  }catch(e){console.error('Falha nas prévias',e.name);return fail(503)}
 }
