@@ -95,6 +95,7 @@ async function preserveDraft(folders,reserved=""){
     notify('Edição salva na Galeria · '+name)
    }
 }
+window.prepareCaptureDraft=async name=>{if(!project)await preserveDraft(await read("projects"),name)}
 async function changeProject(p){
  if(quick.inert)return
  quick.inert=true

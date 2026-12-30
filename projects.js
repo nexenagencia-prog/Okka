@@ -1,3 +1,4 @@
+let captureWrite=null
 let project=null,db,saveTimer,revision=0
 const statusText=$('state')
 const desktop=matchMedia('(min-width:821px)')
@@ -109,6 +110,7 @@ function scheduleSave(){
  saveTimer=setTimeout(flush,200)
 }
 function flush(){
+ if(captureWrite)return captureWrite.then(()=>flush(),()=>flush())
  clearTimeout(saveTimer);saveTimer=0
  if(!project||!db)return
  const rev=++revision
