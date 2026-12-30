@@ -584,3 +584,13 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
  #touchTools.enabled.phone button{min-width:34px;flex:1 0 34px}
  #wireless{padding:15px}
 }
+#rt .settings .rtMode{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#101012;border-radius:12px;padding:3px;margin-bottom:8px}
+#rt .settings .rtMode button{display:flex;align-items:center;justify-content:center;gap:6px;border:none;background:transparent;color:#bbb;min-height:36px;border-radius:9px;font:500 12px system-ui}
+#rt .settings .rtMode button[aria-pressed=true]{background:#39393c;color:white}
+#rt .work small{pointer-events:none;user-select:none}
+#rt .work canvas{touch-action:none;user-select:none}
+#rt .rtCloud small{display:block;padding:6px 9px 12px;line-height:1.55}
+#rt .rtCloud fieldset{min-width:0;padding:0 8px 10px;border:none;font-size:12px}
+#rt .settings .rtCloud label{display:flex;align-items:center;gap:8px;margin:7px 0}
+#rt .settings .rtCloud label input{width:16px;height:16px;appearance:auto}
+#rt .settings .rtCloud input[type=password],#rt .settings .rtCloud button{box-sizing:border-box;width:100%;height:auto;padding:10px 6px;margin:6px 0;border:1px solid #ffffff20;color:#eee;background:#242428;border-radius:9px}

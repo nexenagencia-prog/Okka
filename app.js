@@ -109,7 +109,7 @@ function release(e){
  if(held===null||(e?.pointerId!=null&&e.pointerId!==held))return
  held=null;before=false;syncComparison()
 }
-canvas.title='Mantenha pressionado para ver o original'
+canvas.title='Toque para alternar antes e depois ou segure para comparar'
 canvas.oncontextmenu=divider.oncontextmenu=e=>e.preventDefault()
 let photoDrag=null
 function expandedView(){
@@ -227,32 +227,33 @@ canvas.onpointerdown=e=>{
  if(settling||!pic||split||e.button!==0)return
  e.preventDefault()
  canvas.setPointerCapture(e.pointerId)
- if(expandedView()&&photos.length>1&&!stage.matches('.zoomed,.drawing')){
-  const drag=photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,photo:current}
-  drag.timer=setTimeout(()=>{
-   if(photoDrag!==drag||current!==drag.photo)return
-   held=drag.id;before=true;syncComparison()
-  },280)
- }else{held=e.pointerId;before=true;syncComparison()}
+ const drag=photoDrag={id:e.pointerId,x:e.clientX,y:e.clientY,photo:current,
+  swipe:expandedView()&&photos.length>1&&!stage.matches('.zoomed,.drawing'),initial:before}
+ drag.timer=setTimeout(()=>{
+  if(photoDrag!==drag||current!==drag.photo)return
+  held=drag.id;before=true;syncComparison()
+ },280)
 }
 canvas.onpointermove=e=>{
  const d=photoDrag
  if(d?.id!==e.pointerId)return
  const dx=e.clientX-d.x,dy=e.clientY-d.y
- if(Math.hypot(dx,dy)>7)clearTimeout(d.timer)
- if(held===null&&(d.step||Math.abs(dx)>7&&Math.abs(dx)>Math.abs(dy)*1.3))moveSlide(d,dx)
+ if(Math.hypot(dx,dy)>7){d.moved=true;clearTimeout(d.timer)}
+ if(d.swipe&&held===null&&(d.step||Math.abs(dx)>7&&Math.abs(dx)>Math.abs(dy)*1.3))moveSlide(d,dx)
 }
 function finishPhotoDrag(e){
  const d=photoDrag
  if(!d){release(e);return}
  if(d.id!==e.pointerId)return
  const dx=e.clientX-d.x,dy=e.clientY-d.y
- const navigate=e.type==='pointerup'&&held===null&&d.photo===current&&expandedView()
+ const navigate=d.swipe&&e.type==='pointerup'&&held===null&&d.photo===current&&expandedView()
   &&!split&&!stage.matches('.zoomed,.drawing')&&Math.abs(dx)>Math.min(72,canvas.clientWidth*.18)
   &&Math.abs(dx)>Math.abs(dy)*1.6
  clearTimeout(d.timer)
  if(navigate)moveSlide(d,dx)
+ const tap=e.type==='pointerup'&&!d.moved&&!d.step&&held===null&&Math.hypot(dx,dy)<=7
  photoDrag=null;release(e)
+ if(!split&&d.photo===current&&!d.step){before=tap?!d.initial:d.initial;syncComparison()}
  if(d.step){
   if(!navigate&&!d.incoming)clearSlide(d)
   else settleSlide(d,navigate)
@@ -975,7 +976,7 @@ $('rotatePhoto').onclick=rotate
  bar.innerHTML='<button aria-label="Diminuir zoom">−</button><button title="Ajustar à tela" aria-label="Ajustar à tela"></button><button aria-label="Aumentar zoom">+</button>'
  viewport.append(bar)
  const [minus,fit,plus]=bar.children
- let scale=1,x=0,y=0,moving=false
+ let scale=1,x=0,y=0,moving=false,tap=null
  const title=canvas.title
  function render(){
   const on=scale>1
@@ -991,7 +992,7 @@ $('rotatePhoto').onclick=rotate
   stage.classList.toggle('zoomed',on)
   lens.setAttribute('aria-pressed',on)
   lens.title=on?'Ajustar à tela':'Ampliar foto'
-  canvas.title=on?'Arraste para mover. Use a roda ou dois dedos para ampliar.':title
+  canvas.title=on?'Toque para comparar. Arraste para mover. Use a roda ou dois dedos para ampliar.':title
   fit.textContent=Number(scale.toFixed(2)).toLocaleString('pt-BR')+'×'
   plus.disabled=scale>=64
  }
@@ -1025,12 +1026,17 @@ $('rotatePhoto').onclick=rotate
   points.set(e.pointerId,{x:e.clientX,y:e.clientY})
   if(scale===1&&points.size===1)return
   moving=true;cancelPhotoDrag()
+  tap=points.size===1?{x:e.clientX,y:e.clientY,photo:current}:null
   e.preventDefault();e.stopImmediatePropagation()
   canvas.setPointerCapture(e.pointerId)
   canvas.classList.add('panning')
  },true)
  canvas.addEventListener('pointermove',e=>{
   if(!points.has(e.pointerId))return
+  if(tap){
+   if(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=7)return
+   tap=null
+  }
   const [a,b,d]=geometry()
   points.set(e.pointerId,{x:e.clientX,y:e.clientY})
   if(!moving)return
@@ -1038,11 +1044,15 @@ $('rotatePhoto').onclick=rotate
   const [u,v,length]=geometry(),[cx,cy]=center()
   zoom(scale*length/d,a-cx,b-cy,u-a,v-b)
  },true)
- function stop(){points.clear();moving=false;canvas.classList.remove('panning')}
+ function stop(){points.clear();tap=null;moving=false;canvas.classList.remove('panning')}
  for(const event of ['pointerup','pointercancel','lostpointercapture']){
   canvas.addEventListener(event,e=>{
    if(!points.delete(e.pointerId)||!moving)return
    e.stopImmediatePropagation()
+   if(event==='pointerup'&&tap&&tap.photo===current&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=7){
+    before=!before;syncComparison()
+   }
+   tap=null
    if(!points.size)stop()
   },true)
  }

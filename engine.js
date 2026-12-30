@@ -617,7 +617,11 @@ function retouchPortrait(pic,layers,cache={}){
  for(const [id,layer] of active){
   if(!layer.amount||!layer.strokes.length)continue
   const finish=id==='finish'?skinFinishes[layer.style]:null
-  const regions=layer.faces?.length?portraitRegions(layer.faces,w,h):null
+  if(layer.faces?.length&&cache.contours!==layer.faces){
+   cache.regions=portraitRegions(layer.faces,w,h)
+   cache.contours=layer.faces
+  }
+  const regions=layer.faces?.length?cache.regions:null
   const mask=portraitMap(layer,cache.detail,w,h,regions),amount=layer.amount/100
   if(id==='finish'&&layer.professional)healPortraitSpots(d,cache.detail,mask,layer,w,h)
   if(id==='finish'&&['matte','glass'].includes(layer.style)){
