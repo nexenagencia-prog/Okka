@@ -27,6 +27,43 @@ async function portraitContours(canvas){
  })
 }
 
+let cpuPortrait
+async function cpuContours(canvas){
+ const url='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15'
+ cpuPortrait??=(async()=>{
+  const api=await import(url+'/dist/face-api.esm.js')
+  await api.tf.setBackend('cpu')
+  await api.tf.ready()
+  await Promise.all([api.nets.tinyFaceDetector,api.nets.faceLandmark68Net].map(net=>net.loadFromUri(url+'/model')))
+  return api
+ })().catch(e=>{cpuPortrait=null;throw e})
+ const api=await cpuPortrait
+ const detections=await api.detectAllFaces(canvas,new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.48})).withFaceLandmarks()
+ return detections.slice(0,5).map(result=>{
+  const pts=result.landmarks.positions.map(p=>[p.x/canvas.width,p.y/canvas.height])
+  const line=(...idx)=>idx.map(k=>pts[k])
+  const brow=idx=>{
+   const top=pts.slice(idx,idx+5),height=Math.abs(pts[8][1]-pts[27][1])*.045
+   return top.map(([x,y])=>[x,y-height]).concat(top.reverse().map(([x,y])=>[x,y+height]))
+  }
+  const forehead=[26,24,22,21,19,17].map(k=>[pts[k][0]+(pts[27][0]-pts[8][0])*.35,pts[k][1]-(pts[8][1]-pts[27][1])*.36])
+  return {oval:pts.slice(0,17).concat(forehead),
+   protect:[line(36,37,38,39,40,41),line(42,43,44,45,46,47),brow(17),brow(22),pts.slice(48,60),line(30,31,32,33,34,35)],
+   eyes:[line(36,41,40,39),line(42,47,46,45)]}
+ })
+}
+async function detectPortrait(canvas){
+ const probe=document.createElement('canvas').getContext('webgl2')
+ if(probe){
+  probe.getExtension('WEBGL_lose_context')?.loseContext()
+  try{
+   const faces=await portraitContours(canvas)
+   if(faces.length)return faces
+  }catch{ /* The CPU detector does not require WebGL. */ }
+ }
+ return cpuContours(canvas)
+}
+
 function openRetouch(){
  if(!pic)return notify('Aguarde a foto carregar.')
  const photo=current,dialog=document.createElement('dialog')
@@ -47,7 +84,7 @@ function openRetouch(){
  original.className='rtOriginal';original.width=w;original.height=h
  original.getContext('2d').putImageData(base,0,0)
  view.after(original)
- let request=0,detected
+ let request=0,detected,modelError=false
  const geometry=skyGeometry(photo.s)
  if(data.finish?.geometry&&data.finish.geometry!==geometry)delete data.finish
  const detection=document.createElement('small')
@@ -56,7 +93,7 @@ function openRetouch(){
  q('.rtActive').after(detection)
  function status(){
   const f=data.finish
-  detection.textContent=f?.professional?(f.faces.length?f.faces.length+' rosto(s) · '+f.patches.length+' ponto(s) de correção':'Por tom de pele · sem localização dos olhos'):''
+  detection.textContent=f?.professional?(f.faces.length?f.faces.length+' rosto(s) · '+f.patches.length+' ponto(s) de correção':(modelError?'Detector indisponível · seleção por tom de pele':'Rosto não localizado · seleção por tom de pele')):''
  }
  let dividing=false,position=.5,sliding=null,holding=null
  function align(){
@@ -225,9 +262,9 @@ function openRetouch(){
    detection.textContent='Localizando rosto e olhos…'
    btn('apply').disabled=true
    try{
-    const result=await Promise.race([portraitContours(original),new Promise(resolve=>setTimeout(()=>resolve([]),10000))])
+    const result=await Promise.race([detectPortrait(original),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),18000))])
     if(valid())detected=result
-   }catch{if(valid())detected=[]}
+   }catch{if(valid()){modelError=true;detected=[]}}
    finally{if(valid())btn('apply').disabled=false}
   }
   if(!valid())return
