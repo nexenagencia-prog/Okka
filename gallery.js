@@ -188,7 +188,7 @@ async function saveFolder(name,list,n){
  if(!db)throw Error()
  
  if(all.some(p=>norm(p.name)===norm(name)))throw Error('duplicate')
- if(!project&&list.length<photos.length)await preserveDraft(all,name)
+ if(!project&&(source?.items!==photos||list.length<photos.length))await preserveDraft(all,name)
  const saved=await storeCopy(name,list,n)
  
  all.unshift(saved);$('gForm').hidden=true;summary();draw();await linkAlbum(saved,true);openFolder(saved)
@@ -214,7 +214,9 @@ const inside=dialog.querySelector('.gInside'),heading=dialog.querySelector('.gHe
 let folder=null,selected=-1,page=0,version=0
 function back(){
  if(busy)return
+ if(!picker.hidden)return exitPicker()
  if(!$('gForm').hidden)return cancelCopy()
+ if(clientPicker&&folder&&spaceView.hidden)return chooseSource(true)
  if(!spaceView.hidden)return spaceBack()
  if(selected>=0)return openFolder(folder,page)
  if(!folder)return dialog.close()
@@ -280,14 +282,16 @@ async function browse(p){
  }finally{lock(false)}
 }
 function openFolder(p,start=0){
+ stopThumbs();picker.hidden=true
  if(folder?.id!==p.id){filesSelected.clear();picking=picking||!!destination}
+ if(picking)start=0
  msg.textContent=''
  const id=++version;folder=p;selected=-1;page=start
  spaceView.hidden=true;goSpace.hidden=false
  heading.textContent=p.name;inside.hidden=true;album.hidden=false
  $('gSave').hidden=$('gNew').hidden=true;trail('Todas as pastas')
  album.innerHTML='<div class="albumBar"><span></span></div><div class="photoGrid"></div>'
- const bar=album.firstChild,tiles=album.lastChild,end=Math.min(start+12,p.items.length)
+ const bar=album.firstChild,tiles=album.lastChild,end=picking?p.items.length:Math.min(start+12,p.items.length)
  bar.firstChild.textContent=p.items.length+(p.items.length===1?' foto':' fotos')+' · '+new Date(p.updated).toLocaleDateString('pt-BR')
  if(start>0)button(bar,'Anteriores',()=>openFolder(p,start-12))
  if(end<p.items.length)button(bar,'Próximas',()=>openFolder(p,end))
@@ -308,7 +312,8 @@ function openFolder(p,start=0){
   })
   button(actions,'Selecionar para cliente',()=>{picking=true;openFolder(p,start)},true).id='pickSpace'
  }else{
-  button(actions,'Cancelar',()=>{destination='';picking=false;filesSelected.clear();openFolder(p,start)})
+  bar.firstChild.textContent='Toque nas fotos para selecionar · '+fmt(end)
+  button(actions,'Cancelar',()=>{if(clientPicker)return chooseSource(true);destination='';picking=false;filesSelected.clear();openFolder(p,start)})
   button(actions,filesSelected.size===p.items.length?'Desmarcar todas':'Todas',()=>{
    if(filesSelected.size===p.items.length)filesSelected.clear()
    else p.items.forEach((_,i)=>filesSelected.add(i))
@@ -330,11 +335,12 @@ function openFolder(p,start=0){
   if(picking)b.setAttribute('aria-pressed',filesSelected.has(i))
   else if(project?.id===p.id&&index===i)b.setAttribute('aria-current','true')
   b.innerHTML='<span>Carregando…</span><small></small>';b.lastChild.textContent=(p.items[i].favorite?'★ ':'')+p.items[i].name
-  jobs.push(()=>preview(p,i,b.firstChild,500,id))
+  if(!picking)jobs.push(()=>preview(p,i,b.firstChild,500,id))
  }
  dialog.scrollTop=0
  async function drain(){while(id===version&&jobs.length)await jobs.shift()()}
- drain();drain()
+ if(picking)watchThumbs(tiles,p,0,id)
+ else{drain();drain()}
 }
 // Delete only the selected entry. An original may back multiple virtual copies.
 function commitAlbum(old,next,removedKey){
@@ -515,6 +521,7 @@ dialog.onkeydown=e=>{
 }
 dialog.onclose=()=>{
  if(dialog.open)return
+ stopThumbs();picker.hidden=true;clientPicker=false;source=null
  form.hidden=true;pickGrid.replaceChildren();pickTools.replaceChildren()
  galleryBtn.setAttribute('aria-expanded','false')
  if(project&&!saveTimer&&all.some(p=>p.id===project.id&&index!==p.index))scheduleSave()
@@ -532,32 +539,116 @@ function changed(a){
  const {curves,...settings}=a.s
  return !!(a.rot||settings.angle||settings.crop||hasCurve(a)||hasEdits(settings))
 }
+const picker=document.createElement('section')
+picker.id='folderPicker';picker.hidden=true
+picker.innerHTML='<h2>Escolha a pasta</h2><p></p><input type="search" aria-label="Buscar pasta" placeholder="Buscar pasta"><div></div>'
+inside.before(picker)
+let clientPicker=false,source=null,thumbObserver=null
+function stopThumbs(){
+ thumbObserver?.disconnect();thumbObserver=null
+}
+function watchThumbs(grid,p,start,id){
+ stopThumbs()
+ const pending=new Set(),indices=new Map()
+ let running=0
+ function run(){
+  while(running<2&&pending.size&&version===id){
+   const tile=pending.values().next().value
+   pending.delete(tile)
+   running++
+   preview(p,indices.get(tile),tile.firstChild,440,id).finally(()=>{running--;run()})
+  }
+ }
+ thumbObserver=new IntersectionObserver(entries=>{
+  if(version!==id)return
+  for(const {target,isIntersecting} of entries){
+   if(isIntersecting&&!target.querySelector('canvas'))pending.add(target)
+   if(!isIntersecting){
+    pending.delete(target)
+    if(target.querySelector('canvas'))target.firstChild.textContent='Carregando…'
+   }
+  }
+  run()
+ },{root:dialog,rootMargin:'450px 0px'})
+ Array.from(grid.children).forEach((tile,i)=>{indices.set(tile,start+i);thumbObserver.observe(tile)})
+}
+function chooseSource(client=false){
+ stopThumbs();version++;clientPicker=client;source=null
+ filesSelected.clear();chosen.clear();folder=null;selected=-1;picking=client
+ form.hidden=inside.hidden=album.hidden=spaceView.hidden=goSpace.hidden=$('gNew').hidden=$('gSave').hidden=true
+ pickGrid.replaceChildren();pickTools.replaceChildren();album.replaceChildren()
+ picker.hidden=false;dialog.scrollTop=0
+ heading.textContent=client?'Fotos para o cliente':'Selecionar e salvar'
+ trail(client?'Clientes':'Galeria')
+ const search=picker.querySelector('input'),list=picker.lastChild
+ picker.querySelector('p').textContent='Toque em uma pasta para ver e selecionar as fotos.'
+ const rows=all.slice().sort((a,b)=>Number(b.id===project?.id)-Number(a.id===project?.id)||b.updated-a.updated)
+ if(!client&&!rows.some(p=>p.id===project?.id))rows.unshift({name:project?.name||'Fotos do editor',id:project?.id,items:photos})
+ search.value='';search.hidden=rows.length<5
+ search.oninput=()=>{
+  list.replaceChildren()
+  for(const p of rows){
+   if(!norm(p.name).includes(norm(search.value)))continue
+   const active=p.id===project?.id
+   const tile=button(list,'',()=>{
+    picker.hidden=true
+    if(client)openFolder(p)
+    else copyForm(false,active?{...p,items:photos}:p)
+   })
+   tile.innerHTML='<svg viewBox="0 0 32 26" aria-hidden="true"><path d="M2 21V5Q2 2 5 2H12L16 6H27Q30 6 30 9V21Q30 24 27 24H5Q2 24 2 21Z"/><path d="M2 10H30"/></svg><strong></strong><small></small>'
+   tile.querySelector('strong').textContent=p.name
+   const n=p.items.length
+   tile.lastChild.textContent=fmt(n)+(n===1?' foto':' fotos')+(active?' · Atual':'')
+   tile.disabled=!n
+  }
+  if(!list.children.length)list.textContent=rows.length?'Nenhuma pasta encontrada.':'Salve uma pasta na Galeria para selecionar fotos.'
+ }
+ search.oninput()
+}
+function exitPicker(){
+ picker.hidden=true;picking=false;destination=''
+ if(clientPicker){clientPicker=false;return spaceHome()}
+ inside.hidden=false;goSpace.hidden=$('gSave').hidden=$('gNew').hidden=false
+ heading.textContent='Galeria';trail('Editor');draw()
+}
 function cancelCopy(){
+ stopThumbs();source=null
  form.hidden=true;msg.textContent='';version++;pickGrid.replaceChildren();pickTools.replaceChildren()
  if(folder)return openFolder(folder,page)
- heading.textContent='Galeria';trail('Editor');goSpace.hidden=$('gNew').hidden=$('gSave').hidden=false
+ chooseSource()
 }
-function copyForm(one){
+function copyForm(one,p={items:photos,name:project?.name}){
+ source=p
  chosen.clear()
  if(one)chosen.add(index)
- else photos.forEach((_,i)=>chosen.add(i))
+
  inside.hidden=false;album.hidden=goSpace.hidden=$('gNew').hidden=$('gSave').hidden=true
- heading.textContent='Salvar seleção';trail(folder?folder.name:'Galeria')
+ heading.textContent=p.name||'Fotos do editor';trail(folder?folder.name:'Escolha a pasta')
  form.hidden=false
- $('gName').value=one?(current.name.replace(/\.[^.]+$/,'').slice(0,80)+' · cópia'):project?(project.name+' · cópia').slice(0,90):'Minha edição'
- drawSelection(one?Math.floor(index/12)*12:0)
+ $('gName').value=one?(current.name.replace(/\.[^.]+$/,'').slice(0,80)+' · cópia'):p.name?(p.name+' · cópia').slice(0,90):'Minha edição'
+ drawSelection()
 }
-function selection(){
- return photos.filter((_,i)=>chosen.has(i))
+async function selection(){
+ const items=source.items.filter((_,i)=>chosen.has(i))
+ return items[0]?.file?items:loadFolderFiles({items})
+
 }
-function drawSelection(start){
- const id=++version,end=Math.min(start+12,photos.length)
+function drawSelection(){
+ const photos=source.items,id=++version,end=photos.length
  pickTools.replaceChildren();pickGrid.replaceChildren()
  const submit=form.querySelector('button[type=submit]')
+ const counter=document.createElement('strong')
+ counter.setAttribute('role','status')
+ pickTools.append(counter)
+ button(pickTools,'Trocar pasta',()=>chooseSource())
+ const tip=document.createElement('small')
+ tip.textContent='Toque nas fotos para marcar ou use um atalho.'
+ pickTools.append(tip)
  function update(){
-  form.querySelector('label').textContent='Nova pasta · '+chosen.size+' de '+photos.length
+  form.querySelector('label').textContent='Nome da nova pasta'
+  counter.textContent=chosen.size+' de '+photos.length+(chosen.size===1?' selecionada':' selecionadas')
   submit.disabled=downloadBtn.disabled=!chosen.size
-  pickGrid.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',chosen.has(start+i)))
+  pickGrid.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',chosen.has(i)))
  }
  for(const [label,test] of [['Todas',()=>true],['Editadas',changed],['Com curvas',hasCurve],['Sem edição',a=>!changed(a)],['Limpar',()=>false]]){
   button(pickTools,label,()=>{
@@ -565,31 +656,27 @@ function drawSelection(start){
    update()
   })
  }
- const downloadBtn=button(pickTools,'Exportar seleção',()=>{
-  const list=selection()
+ const downloadBtn=button(pickTools,'Exportar seleção',()=>perform(async()=>{
+  const list=await selection()
   dialog.close();exportMenu('all',list)
- })
- if(start)button(pickTools,'Anteriores',()=>drawSelection(start-12))
- if(end<photos.length)button(pickTools,'Próximas',()=>drawSelection(end))
- const jobs=[]
- for(let i=start;i<end;i++){
+ }))
+ for(let i=0;i<end;i++){
   const a=photos[i],tile=button(pickGrid,'',()=>{
    if(chosen.has(i))chosen.delete(i);else chosen.add(i)
    update()
   })
   tile.innerHTML='<span>Carregando…</span><small></small>'
   tile.lastChild.textContent=(hasCurve(a)?'Curvas · ':changed(a)?'Editada · ':'')+a.name
-  jobs.push(()=>preview({items:photos},i,tile.firstChild,500,id))
  }
- async function drain(){while(version===id&&jobs.length)await jobs.shift()()}
- update();drain();drain();dialog.scrollTop=0
+ update();dialog.scrollTop=0;watchThumbs(pickGrid,source,0,id)
 }
-$('gSave').onclick=()=>copyForm(false)
+$('gSave').onclick=()=>chooseSource()
 $('gCancel').onclick=cancelCopy
 form.onsubmit=e=>{
  e.preventDefault()
- const name=$('gName').value.trim(),list=selection()
- if(name&&list.length)perform(async()=>{
+ const name=$('gName').value.trim()
+ if(name&&chosen.size)perform(async()=>{
+  const list=await selection()
   await saveFolder(name,list,Math.max(0,list.indexOf(current)))
   pickGrid.replaceChildren();pickTools.replaceChildren()
  })
@@ -615,7 +702,7 @@ window.addEventListener('drop',e=>{
  if(!inlineGallery())return
  if(busy){e.stopImmediatePropagation();e.preventDefault()}else dialog.close()
 },true)
-function openGallery(toSpace){
+async function openGallery(toSpace){
  if(busy||dialog.open)return
  if(!toSpace){
   if(main.classList.contains('wide'))wideEdit(false)
@@ -628,18 +715,20 @@ function openGallery(toSpace){
   if(!desktop.matches)$('bar').scrollIntoView({block:'start'})
  }else dialog.showModal()
  trail("Editor");dialog.scrollTop=0;grid.replaceChildren();$('gForm').hidden=true;$('gSearch').value='';$('gOrder').value='date'
- perform(async()=>{
+ await perform(async()=>{
   if(!db||await flush()===false)throw Error()
   all=await read('projects')
   for(const folder of all)for(const a of folder.items)if(a.bytes==null)a.bytes=(await read('files',a.key))?.size||0
   summary();draw();if(toSpace)await spaceHome()
  })
 }
-window.saveGalleryCopy=one=>{
+window.saveGalleryCopy=async one=>{
  if(busy)return
  modal.close()
- if(!dialog.open)openGallery(false)
- copyForm(one)
+ if(!dialog.open)await openGallery(false)
+ if(!dialog.open)return
+ if(one)copyForm(true)
+ else chooseSource()
 }
 // Space stores rendered proofs separately from editable projects.
 let spaceDB,spaceMode='',spaceDoc=null,proofIndex=0,logoBitmap=null,proofBitmap=null,proofRequest=0,dirty=false
@@ -667,6 +756,8 @@ function spaceReset(){
  spaceView.hidden=true;spaceView.replaceChildren();goSpace.hidden=false
 }
 function spaceScreen(mode,title,label){
+ stopThumbs();picker.hidden=true;form.hidden=true
+ if(mode!=='create'){clientPicker=false;picking=false;filesSelected.clear()}
  if(inlineGallery()){
   dialog.close();dialog.showModal()
   galleryBtn.setAttribute('aria-expanded','false')
@@ -685,12 +776,7 @@ function returnToCenter(){
 function choosePhotos(id=''){
  returnToCenter()
  spaceReset();destination=id
- folder=null;selected=-1;filesSelected.clear();picking=true
- inside.hidden=false;album.hidden=true;goSpace.hidden=false
- $('gSave').hidden=$('gNew').hidden=false
- heading.textContent='Galeria';trail('Editor');$('gSearch').value='';draw()
- if(all.length===1)openFolder(all[0])
- else if(all.length)msg.textContent='Escolha uma pasta e selecione as fotos para o cliente.'
+ chooseSource(true)
 }
 async function spaceBack(){
  if(spaceMode!=='edit')returnToCenter()
@@ -1030,11 +1116,11 @@ function actions(all){
  function tile(icon,title,sub,fn){
   const b=button(tiles,'',fn);b.setAttribute('aria-label',title)
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[icon]+'"/></svg><span></span><strong></strong>'
-  const labels={save:all?'Salvar todas':'Salvar cópia',download:all?'Baixar todas':'Baixar foto',sync:'Aplicar efeito',adjust:'Opções',send:'Enviar foto'}
+  const labels={save:all?'Selecionar fotos':'Salvar cópia',download:all?'Baixar todas':'Baixar foto',sync:'Aplicar efeito',adjust:'Opções',send:'Enviar foto'}
   b.querySelector('span').textContent=labels[icon]
   b.title=title;b.lastChild.textContent=sub
  }
- tile('save',all?'Salvar todas na Galeria':'Salvar cópia na Galeria','Galeria local',()=>saveGalleryCopy(!all))
+ tile('save',all?'Selecionar e salvar na Galeria':'Salvar cópia na Galeria','Galeria local',()=>saveGalleryCopy(!all))
  tile('download',all?'Baixar todas em ZIP':'Baixar foto',all?'JPEG · ZIP':'JPEG · Original',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
   folder:folderSafe(project?.name||'NEO1')||'NEO1',individualSize:true
  }))

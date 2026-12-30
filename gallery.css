@@ -499,3 +499,30 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
  font:700 8px/1 "SF Pro Display",-apple-system,system-ui,sans-serif;letter-spacing:1.1px
 }
 :is(#tools [data-tool=skin],#touchTools [aria-label=Retouch]) svg{transform:translateY(-4px)}
+
+#gallery #folderPicker{
+ width:min(92%,680px);margin:clamp(16px,5vh,56px) auto;padding:clamp(16px,4%,32px);
+ border:1px solid #ffffff14;border-radius:22px;background:#ffffff05;box-shadow:0 16px 52px #0002
+}
+#folderPicker h2{margin:0;font-size:clamp(21px,3vw,27px);font-weight:550;letter-spacing:-.8px}
+#folderPicker p{margin:7px 0 20px;color:#b8b8be;font-size:14px;line-height:1.45}
+#folderPicker input{width:100%;margin-bottom:14px}
+#folderPicker>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,154px),1fr));gap:10px}
+#gallery #folderPicker button{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:17px;
+ text-align:left;border-radius:15px;background:#ffffff08;border-color:#ffffff13
+}
+#gallery #folderPicker button:is(:hover,:focus-visible){background:#ffffff13;border-color:#ffffff44}
+#folderPicker button:after{content:'›';grid-area:1/2;font-size:22px;color:#bbb}
+#folderPicker svg{width:32px;margin-bottom:7px;fill:#ffffff12;stroke:#dedee3;stroke-width:1.6;stroke-linejoin:round}
+#folderPicker button :is(strong,small){grid-column:1/-1;overflow-wrap:anywhere}
+#folderPicker strong{font-size:15px;font-weight:550;letter-spacing:-.25px}
+#folderPicker small,#gallery .gInside .albumTools small{color:#b8b8be;font-size:13px}
+#gallery .gInside .albumTools{order:-2;margin:0 0 16px}
+#gallery .gInside .albumTools strong{margin-right:auto;font-size:16px;font-weight:550}
+#gallery .gInside .albumTools small{width:100%;margin-bottom:4px}
+#gallery .gInside .albumTools button:disabled,#gallery #gForm button:disabled{opacity:.4}
+#gallery .photoGrid button[aria-pressed=true] span{outline:2px solid #f9f9fb;outline-offset:-2px}
+#gallery .photoGrid button[aria-pressed=true]:before{box-shadow:0 1px 6px #0006}
+#gallery #gForm{padding:12px;background:#ffffff06;border:1px solid #ffffff0d;border-radius:14px}
+#gallery #gForm label{color:#b8b8be;font-size:12px}
