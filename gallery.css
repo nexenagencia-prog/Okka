@@ -476,12 +476,26 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
 }
 
 @media(min-width:821px) and (min-height:560px){
- main:not(.wide,.focused,.touchStudio) nav #tools{margin-top:clamp(14px,3dvh,32px)}
+ main:not(.wide,.focused,.touchStudio) nav #tools{margin-top:clamp(32px,6dvh,68px)}
 }
 @media(min-height:560px){
- #touchTools.enabled.attached:not(.phone){padding-top:clamp(20px,3.7dvh,38px)}
+ #touchTools.enabled.attached:not(.phone){padding-top:clamp(40px,7dvh,74px)}
 }
 @media(max-width:820px){
  main:not(.wide,.focused,.touchStudio) nav #tools{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
  main:not(.wide,.focused,.touchStudio) nav #tools button{min-width:0;width:100%}
 }
+#gallery #gForm[hidden] + .albumTools,#gallery #gForm[hidden] + .albumTools + .photoGrid,
+#gallery #gForm:not([hidden]) ~ :is(.gControls,#gFolders,.gSummary,#gMeter,#gLegend,.gFoot){display:none}
+#gallery .gInside:has(#gForm:not([hidden])){display:flex;flex-direction:column}
+#gallery .gInside:has(#gForm:not([hidden])) #gMessage{order:-1}
+#gallery #gForm{margin-top:0;gap:8px}
+#gallery #gName{flex:1 1 155px;min-width:0}
+#gallery #gForm button[type=submit],#rt .settings button[data-id=adaptive]{background:#f2f2f4;color:#171719}
+#rt .settings button[data-id=adaptive]{width:100%;min-height:38px;margin-bottom:8px;font-weight:600}
+:is(#tools [data-tool=skin],#touchTools [aria-label=Retouch]){position:relative}
+:is(#tools [data-tool=skin],#touchTools [aria-label=Retouch])::after{
+ content:"PRO";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);
+ font:700 8px/1 "SF Pro Display",-apple-system,system-ui,sans-serif;letter-spacing:1.1px
+}
+:is(#tools [data-tool=skin],#touchTools [aria-label=Retouch]) svg{transform:translateY(-4px)}

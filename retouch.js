@@ -2,7 +2,7 @@ function openRetouch(){
  if(!pic)return notify('Aguarde a foto carregar.')
  const photo=current,dialog=document.createElement('dialog')
  dialog.id='rt';dialog.setAttribute('aria-label','Retouch Pro')
- dialog.innerHTML='<header><button data-id="return" class="returnArrow" aria-label="Voltar ao editor"></button><strong>Retouch Pro</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="split" aria-label="Antes e depois com divisória">Antes / Depois</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="rtDivider" role="slider" tabindex="0" aria-label="Divisória antes e depois" aria-valuemin="0" aria-valuemax="100" hidden></div><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><div class="proTools"><button data-id="proLooks">Pro · Estilos</button><button data-id="upscale">Upscale 2×</button></div><div class="proChoices"><button data-id="glass">Glass Skin</button><button data-id="matte">Editorial Matte</button></div><small class="proStatus" role="status"></small><div class="beauty"><button data-id="crisp">Crisp &amp; Shine</button><button data-id="natural">Pele natural</button></div><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="tone">Ver tons</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="spotsPanel">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
+ dialog.innerHTML='<header><button data-id="return" class="returnArrow" aria-label="Voltar ao editor"></button><strong>Retouch PRO</strong><button data-id="undo" aria-label="Desfazer pincelada">↶</button><button data-id="redo" aria-label="Refazer pincelada">↷</button><button data-id="compare">Antes</button><button data-id="split" aria-label="Antes e depois com divisória">Antes / Depois</button><button data-id="minus" aria-label="Reduzir zoom">−</button><button data-id="fit">1×</button><button data-id="plus" aria-label="Ampliar">+</button></header><div class="body"><div class="work"><canvas></canvas><div class="rtDivider" role="slider" tabindex="0" aria-label="Divisória antes e depois" aria-valuemin="0" aria-valuemax="100" hidden></div><div class="ring" hidden></div><small>Pinte sobre a foto para retocar</small></div><div class="settings"><button data-id="adaptive">Aplicar automaticamente</button><div class="proTools"><button data-id="proLooks">Pro · Estilos</button><button data-id="upscale">Upscale 2×</button></div><div class="proChoices"><button data-id="glass">Glass Skin</button><button data-id="matte">Editorial Matte</button></div><small class="proStatus" role="status"></small><div class="beauty"><button data-id="crisp">Crisp &amp; Shine</button><button data-id="natural">Pele natural</button></div><div class="type"></div><div class="rtbar"><button data-id="paint">Pincel</button><button data-id="erase">Borracha</button><button data-id="pan">Mover</button><button data-id="mask">Máscara</button></div><div class="inspect"><button data-id="detail">Ver textura</button><button data-id="tone">Ver tons</button><button data-id="pixel">Prévia 1:1</button></div><div class="ranges"></div><small class="hint"></small><div class="rtbar"><button data-id="clear">Limpar área</button><button data-id="reset">Zerar retoque</button></div></div></div><footer><button data-id="spotsPanel">Aplicar e tratar manchas</button><button data-id="cancel">Cancelar</button><button class="primary" data-id="apply">Aplicar retoque</button></footer>'
  const inline=!main.matches('.focused,.wide,.touchStudio,.leftOff')&&!stage.matches('.full')
  if(inline){dialog.classList.add('sideRetouch');main.append(dialog)}
  else document.body.append(dialog)
@@ -94,6 +94,7 @@ function openRetouch(){
  }
  function sync(){
   const l=layer()
+  btn('adaptive').setAttribute('aria-pressed',!!data.finish?.auto&&data.finish.style==='adaptive')
   btn('detail').setAttribute('aria-pressed',detail)
   btn('tone').setAttribute('aria-pressed',tone)
   for(const id of ['crisp','natural','glass','matte'])btn(id).setAttribute('aria-pressed',data.finish?.style===id&&data.finish.auto)
@@ -142,6 +143,35 @@ function openRetouch(){
   save();key='finish';action='paint';compare=mask=tone=detail=false
   const l=layer();l.auto=true;l.style=id;l.amount=({crisp:68,natural:62,glass:78,matte:83})[id];l.pores=id==='glass'?108:id==='matte'?116:100
   Object.assign(l,{glow:id==='glass'?65:35,depth:55,warmth:id==='glass'?55:36,grain:id==='matte'?32:0})
+  if(!l.strokes.length)l.strokes.push({points:[],radius:0})
+  sync()
+ }
+ btn('adaptive').onclick=()=>{
+  // Estimate skin brightness, fine detail and local unevenness before retouching.
+  const size=Math.min(w,h),d=base.data
+  const fine=cache.detail??=blurRGB(d,w,h,Math.max(1,Math.round(size*.002)))
+  const low=cache.tone??=blurRGB(d,w,h,Math.max(2,Math.round(size*.012)))
+  const weights=portraitMap({auto:true,strokes:[]},fine,w,h)
+  let count=0,light=0,texture=0,uneven=0
+  for(let j=0;j<weights.length;j++){
+   if(weights[j]<80)continue
+   const i=4*j,k=weights[j]/255
+   const y=.25*fine[i]+.65*fine[i+1]+.1*fine[i+2]
+   const delta=Math.abs(y-(.25*low[i]+.65*low[i+1]+.1*low[i+2]))
+   if(delta>24)continue
+   count+=k;light+=y*k;uneven+=delta*k
+   texture+=Math.min(18,Math.abs(y-(.25*d[i]+.65*d[i+1]+.1*d[i+2])))*k
+  }
+  if(count<Math.max(24,w*h*.002)){
+   q('.work small').textContent='Pele não identificada. Use o pincel para selecionar a área.'
+   return
+  }
+  save();key='finish';action='paint';compare=mask=tone=detail=false
+  const l=layer()
+  l.auto=true;l.style='adaptive'
+  l.amount=Math.round(clamp(36+uneven/count*5-(light/count>195?8:0),32,72))
+  l.pores=Math.round(clamp(112-texture/count*4,78,110))
+  l.lift=Math.round(clamp((138-light/count)*.11,-7,8))
   if(!l.strokes.length)l.strokes.push({points:[],radius:0})
   sync()
  }

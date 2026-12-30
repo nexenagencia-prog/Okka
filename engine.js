@@ -504,6 +504,11 @@ function retouchPortrait(pic,layers,cache={}){
       const sheen=highlight*(crisp?17:6)
       const texture=grain*clamp(1-Math.abs(grain)/32)*(layer.pores??100)/100
       const balance=(t[a]-f[a]-delta)*.65*edge
+      if(layer.style==='adaptive'){
+       const detailGain=((layer.pores??100)/100-1)*grain
+       shift=roll*((layer.lift||0)+edge*(balance+delta*.65+detailGain))
+       break
+      }
       shift=balance+sheen+edge*(crisp?mid*.30:-mid*.58)+texture*(crisp?1.1:.3)+roll*(crisp?(l-110)*.08:(c===2?4:c===0?-3:1))
       break
      }

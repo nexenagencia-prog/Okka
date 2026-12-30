@@ -114,7 +114,7 @@ function exportChoices(form){
   form.addEventListener('change',sync);sync()
  }
 }
-function exportMenu(initial){
+function exportMenu(initial,selection){
  const native=typeof window.showDirectoryPicker==='function'
  show('Exportar','<div id="exportForm"><label>Fotos<select id="scope"><option value="one">Foto atual</option><option value="all">Coleção inteira ('+photos.length+')</option></select></label><div class="pair"><label>Qualidade<select id="quality"></select></label><label>Formato<select id="shape"><option value="keep">Proporção original</option><option value="square">Quadrado 1:1</option></select></label></div><p class="exportHint" id="sizeHint"></p><label>Salvar em<select id="target"></select></label><label id="folderRow">Nome da pasta<input id="exportFolder" maxlength="64" autocomplete="off"></label><p class="exportHint" id="destHint"></p><p id="exportError" role="alert"></p></div>')
  const form=$('exportForm'),q=$('quality'),dest=$('target'),field=$('exportFolder')
@@ -127,9 +127,13 @@ function exportMenu(initial){
  dest.add(new Option('Pasta em ZIP','zip'))
  dest.add(new Option('Baixar JPEG','one'))
  if(navigator.share)dest.add(new Option('Compartilhar foto','share'))
+ if(selection){
+  $('scope').replaceChildren(new Option('Selecionadas ('+selection.length+')','all'))
+  initial='all'
+ }
  $('scope').value=initial==='all'?'all':'one'
  dest.value=initial==='all'?'zip':current.s.upscale?'png':'one'
- button(form,'Salvar edição na Galeria',()=>saveGalleryCopy($('scope').value==='one'))
+ if(!selection)button(form,'Salvar edição na Galeria',()=>saveGalleryCopy($('scope').value==='one'))
  const selectedLogo=logoTools(form)
  const submit=button(form,'Exportar',async()=>{
   const logo=selectedLogo()
@@ -139,7 +143,7 @@ function exportMenu(initial){
   if(['dir','zip'].includes(target)&&(!folder||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(folder))){
    $('exportError').textContent='Escolha um nome válido para a pasta.';field.focus();return
   }
-  const list=$('scope').value==='one'?[current]:photos.slice()
+  const list=selection||($('scope').value==='one'?[current]:photos.slice())
   let dir
   if(target==='dir'){
    try{
@@ -161,9 +165,14 @@ function exportMenu(initial){
   if(q.value==='uhd'&&q.options[3].disabled)q.value='extreme'
   const dims=outputDimensions(w,h,q.value,square)
   $('sizeHint').textContent=(dest.value==='png'?'PNG · ':'JPEG · ')+(all?'Foto atual · ':'')+(w&&h?dims.join(' × ')+' px':'Dimensões da imagem')+(square?' · Corte central':'')+(all?' · Cada foto mantém seu limite de resolução.':q.value==='enlarge'?' · Ampliação com ajuste de nitidez':!eligible?' · Resolução insuficiente para 4K.':'')
+  if(selection)$('sizeHint').textContent='JPEG · Cada foto mantém seu limite de resolução.'
   $('folderRow').hidden=['one','share','png'].includes(dest.value)
   $('destHint').textContent=({png:'Uma cópia sem compressão com perdas.',dir:'Escolha onde criar a pasta. Se o nome já existir, será adicionada uma numeração.',zip:'Extraia o ZIP no dispositivo para abrir a pasta com as fotos.',one:'O arquivo vai para os downloads do navegador.',share:'Escolha o aplicativo depois de preparar a foto.'})[dest.value]
   submit.textContent=dest.value==='dir'?'Escolher local e exportar':dest.value==='zip'?'Preparar ZIP':'Exportar'
+ }
+ if(selection){
+  $('scope').parentElement.hidden=true
+  modal.querySelector('h2').textContent='Exportar seleção ('+selection.length+')'
  }
  form.onchange=update;update();exportChoices(form);modal.scrollTop=0
 }

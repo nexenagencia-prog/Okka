@@ -5,7 +5,7 @@ function bytes(n){
  return (n/1024**unit).toLocaleString('pt-BR',{maximumFractionDigits:1})+' '+['B','KB','MB','GB'][unit]
 }
 const dialog=document.createElement('dialog');dialog.id='gallery';dialog.setAttribute('aria-label','Galeria')
-dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Salvar todas</button><button id="gNew">＋ Nova pasta</button></div><div class="gInside"><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
+dialog.innerHTML='<div class="gPage"><div class="gHead"><button id="gBack" aria-label="Voltar ao editor">'+returnIcon+'</button><strong>Galeria</strong><button id="gSave">Selecionar e salvar</button><button id="gNew">＋ Importar fotos</button></div><div class="gInside"><form id="gForm" hidden><label for="gName">Nome da pasta</label><input id="gName" required maxlength="90"><button type="submit">Salvar</button><button type="button" id="gCancel">Cancelar</button></form><div id="gMessage" role="status"></div><div class="gControls"><div id="gViews">Pastas</div><input id="gSearch" type="search" placeholder="Buscar pasta" aria-label="Buscar pasta"><select id="gOrder" aria-label="Ordenar pastas"><option value="date">Recentes</option><option value="name">Nome</option><option value="size">Mais fotos</option></select></div><div id="gFolders"></div><div class="gSummary"><div><small>Armazenamento local</small><div id="gSpace">—</div></div><p id="gTotal"></p></div><div id="gMeter"></div><div id="gLegend"></div><p class="gFoot">Fotos e ajustes ficam neste navegador. Exporte as fotos antes de limpar os dados do site.</p></div></div>'
 mat.append(dialog)
 const spaceBtn=button($('bar'),'Clientes',()=>{if(!busy)inlineGallery()?spaceHome():openGallery(true)})
 spaceBtn.id='spaceBtn';spaceBtn.title='Salvos para clientes'
@@ -86,10 +86,10 @@ async function openQuick(){
   drawQuick()
  }catch{rows.textContent='Não foi possível carregar as pastas.'}
 }
-async function preserveDraft(folders){
+async function preserveDraft(folders,reserved=""){
    if(!project&&photos.some(a=>snap(a)!==snap(item(a.file,a.name)))){
     let name='Rascunho',i=1
-    while(folders.some(f=>norm(f.name)===norm(name)))name='Rascunho '+(++i)
+    while(norm(name)===norm(reserved)||folders.some(f=>norm(f.name)===norm(name)))name='Rascunho '+(++i)
     const draft=await storeCopy(name,photos,index)
     folders.unshift(draft)
     notify('Edição salva na Galeria · '+name)
@@ -174,7 +174,7 @@ function draw(){
   if(active)card.setAttribute('aria-current','true')
   card.title='Abrir · '+p.name
  }
- if(!rows.length)grid.innerHTML=q?'<p>Nenhuma pasta com esse nome.</p>':'<div class="gEmpty">Nenhuma pasta salva ainda. Importe fotos em Nova pasta ou salve a edição atual.</div>'
+ if(!rows.length)grid.innerHTML=q?'<p>Nenhuma pasta com esse nome.</p>':'<div class="gEmpty">Nenhuma pasta salva ainda. Use Importar fotos ou salve a edição atual.</div>'
 }
 $('gSearch').oninput=$('gOrder').onchange=draw
 async function perform(fn){
@@ -186,8 +186,11 @@ async function perform(fn){
 }
 async function saveFolder(name,list,n){
  if(!db)throw Error()
+ 
  if(all.some(p=>norm(p.name)===norm(name)))throw Error('duplicate')
+ if(!project&&list.length<photos.length)await preserveDraft(all,name)
  const saved=await storeCopy(name,list,n)
+ 
  all.unshift(saved);$('gForm').hidden=true;summary();draw();await linkAlbum(saved,true);openFolder(saved)
 }
 async function storeCopy(name,list,n){
@@ -211,6 +214,7 @@ const inside=dialog.querySelector('.gInside'),heading=dialog.querySelector('.gHe
 let folder=null,selected=-1,page=0,version=0
 function back(){
  if(busy)return
+ if(!$('gForm').hidden)return cancelCopy()
  if(!spaceView.hidden)return spaceBack()
  if(selected>=0)return openFolder(folder,page)
  if(!folder)return dialog.close()
@@ -226,7 +230,7 @@ async function fileAt(p,i){
 }
 async function preview(p,i,host,max,id){
  try{
-  const a=await fileAt(p,i)
+  const a=p.items[i].file?p.items[i]:await fileAt(p,i)
   if(id!==version)return
   const img=await decode(a.file)
   if(id!==version){img.close?.();return}
@@ -296,6 +300,7 @@ function openFolder(p,start=0){
  switcher.onchange=()=>browse(all.find(f=>f.id===switcher.value))
  actions.append(switcher)
  if(!picking){
+  if(project?.id===p.id)button(actions,'Selecionar e salvar',()=>copyForm(false),true)
   button(actions,'Abrir no editor',async()=>{
    lock(true)
    try{await editFromGallery(p,p.id===project?.id?index:Math.min(p.index||0,p.items.length-1))}
@@ -510,20 +515,85 @@ dialog.onkeydown=e=>{
 }
 dialog.onclose=()=>{
  if(dialog.open)return
+ form.hidden=true;pickGrid.replaceChildren();pickTools.replaceChildren()
  galleryBtn.setAttribute('aria-expanded','false')
  if(project&&!saveTimer&&all.some(p=>p.id===project.id&&index!==p.index))scheduleSave()
  spaceReset();trail("Editor");filesSelected.clear();picking=false;version++;album.replaceChildren();album.hidden=true;inside.hidden=false;folder=null;selected=-1;heading.textContent='Galeria';$('gSave').hidden=$('gNew').hidden=false}
 $('gNew').onclick=()=>{dialog.close();importFiles()}
-let single=false
+const form=$('gForm'),pickTools=document.createElement('div'),pickGrid=document.createElement('div')
+pickTools.className='albumTools';pickGrid.className='photoGrid'
+form.after(pickTools,pickGrid)
+const chosen=new Set()
+const neutral=[0,64,128,191,255]
+function hasCurve(a){
+ return Object.values(a.s.curves||{}).some(points=>points?.some((v,i)=>v!==neutral[i]))
+}
+function changed(a){
+ const {curves,...settings}=a.s
+ return !!(a.rot||settings.angle||settings.crop||hasCurve(a)||hasEdits(settings))
+}
+function cancelCopy(){
+ form.hidden=true;msg.textContent='';version++;pickGrid.replaceChildren();pickTools.replaceChildren()
+ if(folder)return openFolder(folder,page)
+ heading.textContent='Galeria';trail('Editor');goSpace.hidden=$('gNew').hidden=$('gSave').hidden=false
+}
 function copyForm(one){
- single=one
- $('gForm').querySelector('label').textContent=one?'Pasta da cópia · 1 foto':'Pasta da coleção · '+photos.length
-
- $('gForm').hidden=false;$('gName').value=one?(current.name.replace(/\.[^.]+$/,'').slice(0,80)+' · cópia'):project?(project.name+' · cópia').slice(0,90):'Minha edição';$('gName').select()
+ chosen.clear()
+ if(one)chosen.add(index)
+ else photos.forEach((_,i)=>chosen.add(i))
+ inside.hidden=false;album.hidden=goSpace.hidden=$('gNew').hidden=$('gSave').hidden=true
+ heading.textContent='Salvar seleção';trail(folder?folder.name:'Galeria')
+ form.hidden=false
+ $('gName').value=one?(current.name.replace(/\.[^.]+$/,'').slice(0,80)+' · cópia'):project?(project.name+' · cópia').slice(0,90):'Minha edição'
+ drawSelection(one?Math.floor(index/12)*12:0)
+}
+function selection(){
+ return photos.filter((_,i)=>chosen.has(i))
+}
+function drawSelection(start){
+ const id=++version,end=Math.min(start+12,photos.length)
+ pickTools.replaceChildren();pickGrid.replaceChildren()
+ const submit=form.querySelector('button[type=submit]')
+ function update(){
+  form.querySelector('label').textContent='Nova pasta · '+chosen.size+' de '+photos.length
+  submit.disabled=downloadBtn.disabled=!chosen.size
+  pickGrid.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',chosen.has(start+i)))
+ }
+ for(const [label,test] of [['Todas',()=>true],['Editadas',changed],['Com curvas',hasCurve],['Sem edição',a=>!changed(a)],['Limpar',()=>false]]){
+  button(pickTools,label,()=>{
+   chosen.clear();photos.forEach((a,i)=>{if(test(a))chosen.add(i)})
+   update()
+  })
+ }
+ const downloadBtn=button(pickTools,'Exportar seleção',()=>{
+  const list=selection()
+  dialog.close();exportMenu('all',list)
+ })
+ if(start)button(pickTools,'Anteriores',()=>drawSelection(start-12))
+ if(end<photos.length)button(pickTools,'Próximas',()=>drawSelection(end))
+ const jobs=[]
+ for(let i=start;i<end;i++){
+  const a=photos[i],tile=button(pickGrid,'',()=>{
+   if(chosen.has(i))chosen.delete(i);else chosen.add(i)
+   update()
+  })
+  tile.innerHTML='<span>Carregando…</span><small></small>'
+  tile.lastChild.textContent=(hasCurve(a)?'Curvas · ':changed(a)?'Editada · ':'')+a.name
+  jobs.push(()=>preview({items:photos},i,tile.firstChild,500,id))
+ }
+ async function drain(){while(version===id&&jobs.length)await jobs.shift()()}
+ update();drain();drain();dialog.scrollTop=0
 }
 $('gSave').onclick=()=>copyForm(false)
-$('gCancel').onclick=()=>{$('gForm').hidden=true;msg.textContent=''}
-$('gForm').onsubmit=e=>{e.preventDefault();const name=$('gName').value.trim();if(name)perform(()=>saveFolder(name,single?[current]:photos,single?0:index))}
+$('gCancel').onclick=cancelCopy
+form.onsubmit=e=>{
+ e.preventDefault()
+ const name=$('gName').value.trim(),list=selection()
+ if(name&&list.length)perform(async()=>{
+  await saveFolder(name,list,Math.max(0,list.indexOf(current)))
+  pickGrid.replaceChildren();pickTools.replaceChildren()
+ })
+}
 
 // Return to the active photo before an editor control handles the event.
 function resumeEditor(e){
@@ -568,7 +638,7 @@ function openGallery(toSpace){
 window.saveGalleryCopy=one=>{
  if(busy)return
  modal.close()
- $('projects').click()
+ if(!dialog.open)openGallery(false)
  copyForm(one)
 }
 // Space stores rendered proofs separately from editable projects.

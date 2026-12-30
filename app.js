@@ -873,7 +873,7 @@ function openAdjustments(section='Luz'){
 const switchEditor=button($('edit').firstElementChild,'Presets',()=>presetBox.classList.contains('expanded')?openAdjustments():presets())
 switchEditor.id='switchEditor'
 
-for(let [i,t,fn] of [['adjust','Ajustes',()=>openAdjustments()],['layers','Presets',presets],['grid','Coleção',collection],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Retouch Pro · Tratamento de pele',()=>openRetouch()],['star','Detalhes',()=>openAdjustments('Detalhe')]]){
+for(let [i,t,fn] of [['layers','Presets',presets],['adjust','Ajustes',()=>openAdjustments()],['grid','Coleção',collection],['mask','Máscaras',()=>{maskKey='radial';effect='blur';focusMode(true,'grad')}],['skin','Retouch Pro · Tratamento de pele',()=>openRetouch()],['star','Detalhes',()=>openAdjustments('Detalhe')]]){
  let b=button($('tools'),'',fn,i==='adjust');b.dataset.i=i;b.dataset.tool=i;b.title=t;b.setAttribute('aria-label',t)
  if(i==='adjust'||i==='layers'){
   b.classList.add('panelMode')

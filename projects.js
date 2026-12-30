@@ -241,6 +241,7 @@ sideEdit.title='Mudar posição dos ajustes'
  handle.className='grip'
  const adjust=action(bar,'Ajustes','M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',()=>showTool('adjust'))
  const looks=action(bar,'Presets',paths.layers,()=>showTool('looks'))
+ looks.after(adjust)
  action(bar,'Recortar','M6 3v13a2 2 0 0 0 2 2h13M3 6h1m5 0h7a2 2 0 0 1 2 2v7m0 5v1',()=>$('cropper').click())
  action(bar,'Retouch',paths.skin,()=>openRetouch())
  action(bar,'Estúdio',paths.star,()=>$('pro').click())
