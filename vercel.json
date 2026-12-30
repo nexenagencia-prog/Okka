@@ -9,6 +9,16 @@
       "source": "/neo1/:path*",
       "destination": "/",
       "permanent": false
+    },
+    {
+      "source": "/nives",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/nives/:path*",
+      "destination": "/",
+      "permanent": false
     }
   ],
   "crons": [

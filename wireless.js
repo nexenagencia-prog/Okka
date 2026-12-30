@@ -37,7 +37,7 @@
   b.onclick=open;icons.push(b)
  }
  get('header button').onclick=()=>panel.close()
- get('.wifiHelp').textContent=supported?'No aplicativo da câmera, configure a transferência automática por Wi-Fi. Escolha aqui a mesma pasta de recebimento. Mantenha esta aba visível durante o ensaio.':'Este navegador não monitora pastas. Use a transferência Wi-Fi da câmera e selecione as fotos recebidas manualmente ou abra a NEO1 em um navegador com acesso a pastas.'
+ get('.wifiHelp').textContent=supported?'No aplicativo da câmera, configure a transferência automática por Wi-Fi. Escolha aqui a mesma pasta de recebimento. Mantenha esta aba visível durante o ensaio.':'Este navegador não monitora pastas. Use a transferência Wi-Fi da câmera e selecione as fotos recebidas manualmente ou abra a NIVES em um navegador com acesso a pastas.'
  for(const el of [source,$('wifiNested').parentElement,$('wifiEarlier').parentElement])el.hidden=!supported
  dest.onchange=()=>{$('wifiNew').hidden=!!dest.value}
  const awake=$('wifiAwake')

@@ -483,7 +483,7 @@ function showImage(p,i){
    worker=new Worker('engine.js')
    const blob=await render(entry,worker,{kind:a.s.upscale?'enlarge':'extreme',png:mode==='png'})
    if(version!==id)return
-   const name=a.name.replace(/\.[^.]+$/,'')+'-NEO1.'+(mode==='png'?'png':'jpg')
+   const name=a.name.replace(/\.[^.]+$/,'')+'-NIVES.'+(mode==='png'?'png':'jpg')
    if(mode!=='share'){download(blob,name);status.textContent='Download solicitado';return}
    const data={files:[new File([blob],name,{type:blob.type})]}
    if(!navigator.share||!navigator.canShare?.(data)){
@@ -839,7 +839,7 @@ async function spaceCreate(p,ids){
   if(!dest.value&&list.some(f=>norm(f.name)===norm(field.value))){status.textContent='Esse nome já existe. Escolha a pasta no campo Destino ou use outro nome.';return}
   lock(true)
   try{
-   const f=dest.value?await spaceData('get',dest.value):{id:crypto.randomUUID(),name:field.value.trim(),proofs:[],mark:true,count:1,size:95,opacity:45,position:'center'}
+   const f=dest.value?await spaceData('get',dest.value):{id:crypto.randomUUID(),name:field.value.trim(),proofs:[],presentation:'editorial',mark:true,count:1,size:95,opacity:45,position:'center'}
    for(let j=0;j<ids.length;j++){
     status.textContent='Preparando '+(j+1)+' de '+ids.length
     const i=ids[j],key=p.id+'/'+p.items[i].key+'/'+i
@@ -899,6 +899,7 @@ async function saveSpace(){
 function showProof(){
  if(!proofBitmap||!spaceDoc)return
  const host=$('proofStage')
+ host.dataset.presentation=spaceDoc.presentation==='editorial'?'editorial':'classic'
  const c=markedProof(proofBitmap,spaceDoc,logoBitmap)
  c.setAttribute('aria-label','Prévia do cliente')
  host.replaceChildren(c)
@@ -949,7 +950,7 @@ function setupLinks(f,status){
   try{
    if(!await saveSpace())return
    status.textContent='Criando link…'
-   link=await clientRequest({op:'start',title:f.name,count:f.proofs.length})
+   link=await clientRequest({op:'start',title:f.name,count:f.proofs.length,presentation:f.presentation==='editorial'?'editorial':'classic'})
    for(const [index,item] of f.proofs.entries()){
     status.textContent='Publicando '+(index+1)+' de '+f.proofs.length
     const source=await decode(item.blob)
@@ -976,7 +977,7 @@ async function editSpace(f){
  spaceDoc=f;proofIndex=0;dirty=false
  spaceView.innerHTML=`<div class="spaceTop"><h2>Prévia do cliente</h2><button id="proofMore">＋ Adicionar fotos</button></div>
  <div id="proofLayout"><div><div id="proofStage"></div><div class="proofNav"><button id="proofPrev" aria-label="Foto anterior">‹</button><span id="proofNumber"></span><button id="proofNext" aria-label="Próxima foto">›</button><button id="proofDrop">Remover da pasta</button></div></div>
- <section id="proofSettings"><label class="markSwitch"><input type="checkbox" id="proofMark"> Marca-d’água em todas as fotos</label>
+ <section id="proofSettings"><label>Apresentação ao cliente<select id="proofPresentation"><option value="editorial">Editorial · fundo claro</option><option value="classic">Clássica · fundo escuro</option></select></label><label class="markSwitch"><input type="checkbox" id="proofMark"> Marca-d’água em todas as fotos</label>
  <div class="markModes"><button id="proofGiant">Gigante</button><button id="proofRepeat">Repetida</button></div>
  <label>Texto da marca<input id="markText" maxlength="42" placeholder="PRÉVIA"></label>
  <label class="logoLabel">Ou usar um logo<input id="proofLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
@@ -996,6 +997,8 @@ async function editSpace(f){
  if(token!==proofRequest){logo?.close?.();return}
  logoBitmap=logo
  mark.checked=f.mark;pos.value=f.position
+ const presentation=$('proofPresentation');presentation.value=f.presentation==='editorial'?'editorial':'classic'
+ presentation.onchange=()=>{f.presentation=presentation.value;changed()}
  function changed(){
   dirty=true;status.textContent='Ajustes não salvos'
   $('proofSliders').inert=!f.mark;pos.disabled=!f.mark;showProof()
@@ -1123,7 +1126,7 @@ function actions(all){
  }
  tile('save',all?'Selecionar e salvar na Galeria':'Salvar cópia na Galeria','Galeria local',()=>saveGalleryCopy(!all))
  tile('download',all?'Baixar todas em ZIP':'Baixar foto',all?'JPEG · ZIP':'JPEG · Original',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
-  folder:folderSafe(project?.name||'NEO1')||'NEO1',individualSize:true
+  folder:folderSafe(project?.name||'NIVES')||'NIVES',individualSize:true
  }))
  if(all)tile('sync','Aplicar efeito em todas','Em todas',()=>$('apply').click())
  else tile('send','Enviar foto',navigator.share?'Compartilhar':'Baixar JPEG',()=>batch([current],navigator.share?'share':'one',null,{individualSize:true}))

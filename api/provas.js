@@ -25,16 +25,17 @@ module.exports=async(req,res)=>{
   }
   if(req.method!=='POST'||req.headers['content-type']?.split(';')[0]!=='application/json')return fail(405)
   if(req.headers.origin!=='https://'+req.headers.host)return fail(403)
-  const {op,owner,key,index,count,title,photo}=req.body||{}
+  const {op,owner,key,index,count,title,photo,presentation}=req.body||{}
   const valid=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)
   if(op==='start'){
+   if(presentation!==undefined&&!['editorial','classic'].includes(presentation))return fail(400)
    if(!Number.isInteger(count)||count<1||count>150||typeof title!=='string'||title.length>90)return fail(400)
    const ip=hash(process.env.BLOB_READ_WRITE_TOKEN+"|"+(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||'unknown').split(',')[0].trim()).slice(0,16)
    const recent=await blob.list({prefix:'links/',limit:500})
    if(recent.blobs.length>=500||recent.blobs.filter(b=>b.pathname.startsWith('links/'+ip)&&Date.now()-new Date(b.uploadedAt).getTime()<3600000).length>=10)return fail(429)
    const secret=ip+randomBytes(24).toString('hex'),id=ip+hash(secret).slice(0,48)
    const expires=Date.now()+7*day
-   await blob.put('links/'+id+'.json',JSON.stringify({count,title,expires}),{...opts,contentType:'application/json'})
+   await blob.put('links/'+id+'.json',JSON.stringify({count,title,expires,presentation:presentation==='editorial'?'editorial':'classic'}),{...opts,contentType:'application/json'})
    return res.json({owner:secret,key:id,expires})
   }
   const id=op==='read'?key:valid(owner)?owner.slice(0,16)+hash(owner).slice(0,48):null

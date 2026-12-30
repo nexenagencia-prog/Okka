@@ -119,7 +119,7 @@ function exportMenu(initial,selection){
  show('Exportar','<div id="exportForm"><label>Fotos<select id="scope"><option value="one">Foto atual</option><option value="all">Coleção inteira ('+photos.length+')</option></select></label><div class="pair"><label>Qualidade<select id="quality"></select></label><label>Formato<select id="shape"><option value="keep">Proporção original</option><option value="square">Quadrado 1:1</option></select></label></div><p class="exportHint" id="sizeHint"></p><label>Salvar em<select id="target"></select></label><label id="folderRow">Nome da pasta<input id="exportFolder" maxlength="64" autocomplete="off"></label><p class="exportHint" id="destHint"></p><p id="exportError" role="alert"></p></div>')
  const form=$('exportForm'),q=$('quality'),dest=$('target'),field=$('exportFolder')
  const [,,w,h]=bounds(...$("format").textContent.split(" × ").map(Number),current.s.crop)
- field.value=folderSafe(project?.name||'NEO1')
+ field.value=folderSafe(project?.name||'NIVES')
  for(const [k,[title]] of Object.entries(outputSizes))q.add(new Option(title,k))
  q.value=current.s.upscale?'enlarge':'extreme'
  dest.add(new Option('Baixar PNG','png'))
@@ -233,7 +233,7 @@ async function batch(list,mode,dir,opts){
  })}
  try{
  for(let i=0;i<list.length&&!cancel;i++){
- let p=list[i],name=String(i+1).padStart(5,'0')+'-NEO1-'+p.name.replace(/\.[^.]*$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,96)+(opts.png?'.png':'.jpg')
+ let p=list[i],name=String(i+1).padStart(5,'0')+'-NIVES-'+p.name.replace(/\.[^.]*$/,'').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,96)+(opts.png?'.png':'.jpg')
  label.textContent=(i+1)+' de '+list.length+' · '+p.name
  let b
  try{

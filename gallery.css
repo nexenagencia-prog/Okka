@@ -594,3 +594,6 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
 #rt .settings .rtCloud label{display:flex;align-items:center;gap:8px;margin:7px 0}
 #rt .settings .rtCloud label input{width:16px;height:16px;appearance:auto}
 #rt .settings .rtCloud input[type=password],#rt .settings .rtCloud button{box-sizing:border-box;width:100%;height:auto;padding:10px 6px;margin:6px 0;border:1px solid #ffffff20;color:#eee;background:#242428;border-radius:9px}
+
+/* Only the client preview stage; editor/gallery layout stays unchanged. */
+#proofStage[data-presentation="editorial"]{background:#f3f1eb;padding:clamp(18px,4vw,56px);border-radius:4px}
