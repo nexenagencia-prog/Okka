@@ -1,0 +1,6 @@
+{
+ "buildCommand":"node build.mjs",
+ "outputDirectory":"dist",
+ "rewrites":[{"source":"/:page(work|agency|services|journal|legal)/:slug*","destination":"/index.html"}],
+ "redirects":[{"source":"/contact","destination":"https://stu-estudio.vercel.app/","permanent":false}]
+}

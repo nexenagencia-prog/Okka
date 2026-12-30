@@ -34,6 +34,10 @@ body.covered canvas{visibility:hidden!important}
 @media(max-width:340px){#archive{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){canvas,.navbutton{animation:none!important;transition:none!important}}
 @media print{body,#viewer{display:none!important}}
+@font-face { font-family: "Geist Mono"; src: url("https://fonts.gstatic.com/s/geistmono/v6/or3yQ6H-1_WfwkMZI_qYPLs1a-t7PU0AbeE9KJ5W7ihaO_CS.woff2"); font-style: normal; font-weight: 400 }
+#space{position:fixed;inset:0;z-index:9;background:#fdfdfd;touch-action:none}
+.mono{overflow:hidden}.mono>header,.mono>main{display:none}.mono>header,.mono>main,.covered #space{visibility:hidden}
+@media print{#space{display:none!important}}
 </style></head>
 <body>
 <header><div class="brand">STU <small>Space / Galeria privada</small></div><span id="headerCount" class="count"></span></header>
@@ -113,7 +117,7 @@ read().then(r=>r.json()).then(data=>{
  meta=data;classic=data.presentation!=='editorial';document.documentElement.dataset.presentation=classic?'classic':'editorial'
  document.querySelector('#headerCount').textContent='Visualização privada'
  document.querySelector('#viewerTitle').textContent=data.title;document.title=data.title+' · STU Space'
- if(classic){archiveStatus.hidden=true;closeView.hidden=true;openViewer(0)}else buildArchive()
+ if(classic){archiveStatus.hidden=true;closeView.hidden=true;openViewer(0)}else import('./space.js').then(m=>m.mountSpace()).catch(err=>{console.warn(err);document.querySelector('#space')?.remove();buildArchive()})
 }).catch(e=>archiveStatus.textContent=e.message)
 prev.onclick=()=>display(index-1);next.onclick=()=>display(index+1);closeView.onclick=returnGrid
 viewer.addEventListener('cancel',e=>{e.preventDefault();returnGrid()})
