@@ -57,17 +57,11 @@ function neutralizeWhites(d,strength){
  }
 }
 function grade(pic,s,ref,ev){
- const {data:d,width:w,height:h}=pic,k=!ref?.scene&&ref&&!ref.curves&&!ref.look?s.mix/100:0
+ const {data:d,width:w,height:h}=pic,k=ref&&!ref.curves&&!ref.look?s.mix/100:0
  if(s.spots)for(const spot of s.spots)repairSpot(d,w,h,spot)
  const preserved=s.protect?d.slice():null
  const amount=s.skin?.[s.skin.level]
  if(amount)softenSkin(d,w,h,amount/100)
- let residualGrain=0
- if(ref?.scene&&s.mix>0){
-  const grid=sceneGrid(d,ref),amount=clamp(s.mix/100)
-  if(grid)applyGrid(d,grid,amount)
-  residualGrain=sceneFinish(d,w,h,ref.scene.detail,amount)
- }
  if(ref?.look && s.mix>0){
   const amount=clamp(s.mix/100),original=amount<1?d.slice():null
   grade(pic,ref.look,null,0)
@@ -134,9 +128,9 @@ function grade(pic,s,ref,ev){
  if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
  if(s.retouch)retouchPortrait(pic,s.retouch)
  if(s.skyMask&&s.skyMask.geometry===skyGeometry(s))applySky(pic,s.skyMask)
- if((ref?.filmGrain||residualGrain) && s.mix>0){
+ if(ref?.filmGrain && s.mix>0){
   // Repeatable luminance grain, attenuated at both ends of the tone scale.
-  const strength=Math.max(ref.filmGrain||0,residualGrain)*clamp(s.mix/100)
+  const strength=ref.filmGrain*clamp(s.mix/100)
   let seed=1779033703
   for(let i=0;i<d.length;i+=4){
    seed=(Math.imul(seed,1664525)+1013904223)>>>0
@@ -153,7 +147,7 @@ if(typeof document==='undefined')onmessage=({data:p})=>{
   postMessage(data,[data.buffer]);return
  }
  if(p.camera==='grid'){
-  const grid=p.ref.scene?sceneGrid(p.pic.data,p.ref):transferGrid(p.pic.data,p.ref.curves,p.ref.refine)
+  const grid=transferGrid(p.pic.data,p.ref.curves,p.ref.refine)
   postMessage(grid,grid?[grid.buffer]:[]);return
  }
  if(p.camera==='pixels'){
@@ -193,7 +187,7 @@ function transferGrid(d,curves,refine){
   grid[i]=(n%17)*16;grid[i+1]=(Math.floor(n/17)%17)*16;grid[i+2]=Math.floor(n/289)*16
  }
  // Refine luminance and opponent colors after channel matching on high-contrast profiles.
- for(let step=0;step<axes.length+(refine===2 ? axes.length+3 : refine ? 3 : 0);step++){
+ for(let step=0;step<axes.length+(refine?3:0);step++){
   const pass=step%axes.length
   const axis=axes[pass],[a,b,c]=axis,target=curves[pass],src=quantiles(samples,axis)
   const norm=a*a+b*b+c*c,scale=step>=axes.length ? .57 : pass===0 ? .84 : pass<3 ? .68 : pass<6 ? .52 : .38
@@ -220,9 +214,7 @@ function transferGrid(d,curves,refine){
 function transfer(d,curves,mix,refine=false){
  if(!mix)return
  const grid=transferGrid(d,curves,refine)
- if(grid)applyGrid(d,grid,mix)
-}
-function applyGrid(d,grid,mix){
+ if(!grid)return
  for(let i=0;i<d.length;i+=4){
   const r=d[i],g=d[i+1],b=d[i+2],u=(r&15)/16,v=(g&15)/16,w=(b&15)/16
   const start=3*((r>>4)+17*(g>>4)+289*(b>>4))
@@ -678,82 +670,4 @@ function applyTable(pic,table,grain){
    d[i]+=n;d[i+1]+=n;d[i+2]+=n
   }
  }
-}
-
-
-// Scene LUT shared by the still renderer and the camera worker.
-// Keep existing profiles as the base. Fit the residual to measured reference
-// distributions after the creative curves, before manual adjustments.
-function sceneGrid(d,ref){
- const {base,target}=ref.scene
- let grid
- if(base.curves){
-  grid=transferGrid(d,base.curves,2)
-  if(!grid)return
- }else{
-  const rgb=sampleRGB(d),n=17**3,count=rgb.length/3
-  const buf=new Uint8ClampedArray((count+n)*4)
-  for(let j=0;j<count+n;j++){
-   const k=j-count,i=j*4
-   buf[i]=k<0?rgb[j*3]:k%17*16
-   buf[i+1]=k<0?rgb[j*3+1]:Math.floor(k/17)%17*16
-   buf[i+2]=k<0?rgb[j*3+2]:Math.floor(k/289)*16
-   buf[i+3]=255
-  }
-  const sample=buf.subarray(0,count*4)
-  if(!target&&count>=32)balance(buf,meter(sample)*.36)
-  grade({width:count+n,height:1,data:buf},base.look||{...ref.scene.defaults,mix:100,preset:ref.scene.key},base.look?null:base,0)
-  if(target&&count>=32){
-   const correction=transferGrid(sample,target,true)
-   if(correction)applyGrid(buf.subarray(count*4),correction,.67)
-  }
-  grid=new Float32Array(n*3)
-  for(let j=0;j<n;j++)for(let c=0;c<3;c++)grid[j*3+c]=buf[(j+count)*4+c]
- }
- // Reduce large chroma shifts on warm skin-like colors while keeping luminance.
- for(let j=0;j<grid.length;j+=3){
-  const k=j/3,r=Math.min(255,k%17*16),g=Math.min(255,Math.floor(k/17)%17*16),b=Math.min(255,Math.floor(k/289)*16)
-  const skin=clamp((r-g)/20)*clamp((g-b+10)/20)*clamp((123-r+g)/44)*clamp((99-g+b)/40)*clamp(g/40)
-  const dr=grid[j]-r,dg=grid[j+1]-g,db=grid[j+2]-b
-  const dy=(dr+2*dg+db)/4
-  const protect=(base.curves ? .35 : .76)*skin*clamp((Math.max(Math.abs(dr-dy),Math.abs(db-dy))-6)/24)
-  grid[j]+=protect*(dy-dr);grid[j+1]+=protect*(dy-dg);grid[j+2]+=protect*(dy-db)
- }
- return grid
-}
-
-// Estimate existing edge contrast and noise at the same scale as the references.
-// Limit sharpening near hard edges, in shadows and in low-detail areas.
-function sceneFinish(d,w,h,detail,amount){
- if(!detail||w<12||h<12||!amount)return 0
- const step=Math.max(1,Math.round(Math.max(w,h)/800)),row=4*w
- const edges=[],flat=[],stride=Math.max(step,Math.ceil(Math.sqrt(w*h/6000)))
- const y=i=>(d[i]+2*d[i+1]+d[i+2])*.25
- for(let v=step;v<h-step;v+=stride)for(let u=step;u<w-step;u+=stride){
-  const i=v*row+u*4,l=y(i)
-  if(l<24||l>232)continue
-  const a=y(i-step*4),b=y(i+step*4),c=y(i-row*step),e=y(i+row*step)
-  const edge=Math.abs(a-b)+Math.abs(c-e)
-  edges.push(edge)
-  if(edge<9)flat.push(Math.abs(l-(a+b+c+e)*.25))
- }
- if(edges.length<32)return 0
- edges.sort((a,b)=>a-b);flat.sort((a,b)=>a-b)
- const edge=edges[Math.floor(edges.length*.75)],noise=flat[Math.floor(flat.length*.7)]||0
- const strength=amount*clamp(.32*Math.log((detail[0]+5)/(edge+5))+.08*(detail[1]-noise),-.16,.32)
- if(Math.abs(strength)>.015){
-  const bands=new Float32Array(w*3)
-  for(let v=0;v<h;v++){
-   const cur=v%3*w,mid=(v+2)%3*w,prev=(v+1)%3*w
-   for(let x=0;x<w;x++)bands[cur+x]=y(v*row+x*4)
-   if(v<2)continue
-   for(let x=1;x<w-1;x++){
-    const i=(v-1)*row+x*4,l=bands[mid+x]
-    const diff=l-(bands[mid+x-1]+bands[mid+x+1]+bands[prev+x]+bands[cur+x])*.25
-    const boost=strength*diff*clamp(Math.min(l,255-l)/32)/(1+Math.abs(diff)/20)
-    d[i]+=boost;d[i+1]+=boost;d[i+2]+=boost
-   }
-  }
- }
- return clamp((detail[1]-noise)*1.6,0,2.5)
 }

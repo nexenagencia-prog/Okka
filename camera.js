@@ -13,7 +13,7 @@
  // scene matching need the frame. Grain is applied after the color table.
  function independent(s,ref){
   const local=p=>!p||!['sharp','texture','clarity','haze','vignette','radial','gradient','brush','spots','retouch','skyMask','glare','zones','portrait','protect','skin'].some(k=>p[k])
-  return !ref?.scene&&!ref?.curves&&local(s)&&local(ref?.look)
+  return !ref?.curves&&local(s)&&local(ref?.look)
  }
 
  function renderer(canvas){
@@ -291,7 +291,7 @@
     const output=view.getContext('2d',{alpha:false})
     if(gpu===undefined)gpu=renderer(screen)
     screen.onwebglcontextlost=()=>{gpu=null;screen.hidden=true}
-    const worker=new Worker('engine.js?preview=3')
+    const worker=new Worker('engine.js?preview=2')
     workers.push(worker)
     worker.onerror=()=>{if(token===epoch)fail('Falha na prévia. Tente novamente.')}
     let processing=false,last=-1,limit=960,fastFrames=0,ready=-1,baked=-1,lastGrid=-Infinity
@@ -304,7 +304,7 @@
      const version=revision,ref=styles[settings.preset],mix=settings.mix/100
      const grain=(ref?.filmGrain||0)*mix
      const local=independent(settings,ref)&&!settings.auto
-     const adaptive=!!(ref?.scene||ref?.curves)&&!settings.auto&&!recipes.has(settings.preset)&&
+     const adaptive=!!ref?.curves&&!settings.auto&&!recipes.has(settings.preset)&&
       !['exposure','light','contrast','high','shadow','temp','sat'].some(k=>settings[k])
      if(gpu&&(local||adaptive)){
       // Scene matching refreshes independently of the display frame rate.
