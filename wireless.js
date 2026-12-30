@@ -27,12 +27,13 @@
  const start=$('wifiStart'),stop=$('wifiStop'),files=get('input[type=file]')
  const icons=[]
  let directory=null,session=null,starting=false,serial=0
- for(const anchor of [$('projects'),$('touchTools')?.querySelector('[aria-label="Câmera"]')]){
-  if(!anchor)continue
+ for(const bar of [$('tools'),$('touchTools')]){
+  if(!bar)continue
   const b=document.createElement('button')
   b.className='wifiTool';b.setAttribute('aria-label','Captura Wi-Fi');b.title='Captura Wi-Fi'
   b.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 8Q12 0 22 8M5.3 11.6Q12 6.1 18.7 11.6M8.6 15.1Q12 12.3 15.4 15.1"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor" stroke="none"/></svg>'
-  if(anchor.id==='projects')anchor.before(b);else anchor.after(b)
+  // Keep the collapse control last on touch devices.
+  bar.insertBefore(b,bar.id==='touchTools'?bar.lastElementChild:null)
   b.onclick=open;icons.push(b)
  }
  get('header button').onclick=()=>panel.close()
