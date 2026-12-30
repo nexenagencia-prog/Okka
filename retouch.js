@@ -440,26 +440,37 @@ function openRetouch(){
   drag=null
   if(redraw)sync()
  }
- function commit(){
+ let feedbackTimer
+ function commit(stay=false){
   if(photo!==current)return
   if(upscale)photo.s.upscale=true;else delete photo.s.upscale
   const layers=Object.fromEntries(Object.entries(data).filter(([,l])=>l.strokes.length))
-  if(Object.keys(layers).length)photo.s.retouch=layers
+  if(Object.keys(layers).length)photo.s.retouch=structuredClone(layers)
   else delete photo.s.retouch
-  record();dialog.close();change();controlsAfterRetouch()
+  record()
+  if(!stay)dialog.close()
+  change();controlsAfterRetouch()
+  if(stay){
+   compare=detail=tone=mask=false
+   if(dividing)divide(false)
+   else sync()
+   clearTimeout(feedbackTimer)
+   btn('apply').textContent='Aplicado ✓'
+   feedbackTimer=setTimeout(()=>{btn('apply').textContent='Concluir'},1300)
+  }
  }
- btn('apply').onclick=commit
+ btn('apply').onclick=()=>commit(true)
  btn('spotsPanel').onclick=()=>{commit();focusMode(true,'skin')}
  btn('spotsPanel').title='Aplicar e abrir tratamento de pele e remoção de manchas'
  btn('cancel').onclick=()=>dialog.close()
  btn('return').innerHTML=returnIcon
  btn('return').title='Aplicar e voltar ao editor'
- btn('return').onclick=commit
+ btn('return').onclick=()=>commit()
  dialog.oncancel=e=>{e.preventDefault();commit()}
  dialog.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(dividing)divide(false);else commit()}}
  
  const observer=new ResizeObserver(fit)
- dialog.onclose=()=>{observer.disconnect();cancelAnimationFrame(frame);dialog.remove()}
+ dialog.onclose=()=>{clearTimeout(feedbackTimer);observer.disconnect();cancelAnimationFrame(frame);dialog.remove()}
  dialog.finishEditing=commit
  cloudPortrait(dialog,photo,()=>data)
  if(inline){dialog.show();if(!desktop.matches)dialog.scrollIntoView({block:'start'})}
@@ -471,7 +482,7 @@ function controlsAfterRetouch(){controls();refreshFocus()}
 function cloudPortrait(dialog,photo,layers){
  const box=document.createElement('details')
  box.className='rtCloud'
- box.innerHTML='<summary>Retouch4me · Nuvem</summary><small role="status">Verificando disponibilidade…</small><fieldset hidden><p>Envia uma cópia JPEG ao Retouch4me e usa créditos Professional. O acabamento automático local é substituído na cópia. A foto original permanece na Galeria.</p><div></div><input type="password" placeholder="Chave de acesso do estúdio" aria-label="Chave de acesso do estúdio" autocomplete="off"><button>Enviar e usar créditos</button></fieldset>'
+ box.innerHTML='<summary>Retoque em nuvem</summary><small role="status">Verificando disponibilidade…</small><fieldset hidden><p>Envia uma cópia JPEG ao serviço externo e usa créditos Professional. O acabamento automático local é substituído na cópia. A foto original permanece na Galeria.</p><div></div><input type="password" placeholder="Chave de acesso do estúdio" aria-label="Chave de acesso do estúdio" autocomplete="off"><button>Enviar e usar créditos</button></fieldset>'
  dialog.querySelector('.rtExtra').before(box)
  const status=box.querySelector('small'),fields=box.querySelector('fieldset'),key=box.querySelector('input'),run=box.querySelector('button')
  const labels=['Heal · Manchas','Mattifier · Brilho','Dodge Burn · Luz e sombra','Skin Tone · Tom','Portrait Volumes · Volume','Eye Vessels · Vermelhidão','Eye Brilliance · Olhos','White Teeth · Dentes']
@@ -524,7 +535,7 @@ function cloudPortrait(dialog,photo,layers){
      for(const c of checks)c.disabled=true
     }
     if(!dialog.open||current!==photo)return
-    status.textContent='Enviando ao Retouch4me…'
+    status.textContent='Enviando para a nuvem…'
     const r=await call('start',{'X-Modules':submission.mask,'Idempotency-Key':submission.id,'Content-Type':'application/octet-stream'},submission.blob)
     job=(await r.json()).id;submission=null
    }
@@ -532,13 +543,13 @@ function cloudPortrait(dialog,photo,layers){
     await new Promise(resolve=>setTimeout(resolve,2500))
     if(!dialog.open)return
     const result=await (await call('status')).json()
-    if(['failed','error','cancelled','canceled'].includes(result.state))throw Error('O Retouch4me não concluiu a foto.')
-    status.textContent='Retouch4me · '+Math.round(result.progress)+'%'
+    if(['failed','error','cancelled','canceled'].includes(result.state))throw Error('O serviço não concluiu o retoque.')
+    status.textContent='Retoque em nuvem · '+Math.round(result.progress)+'%'
     if(result.state!=='completed')continue
     const blob=await (await call('result')).blob()
     const bitmap=await decode(blob);bitmap.close?.()
     if(!dialog.open||current!==photo)return
-    const file=new File([blob],photo.name.replace(/\.[^.]+$/,'')+'-Retouch4me.jpg',{type:'image/jpeg'})
+    const file=new File([blob],photo.name.replace(/\.[^.]+$/,'')+'-Retoque.jpg',{type:'image/jpeg'})
     dialog.finishEditing();projectImport([item(file,file.name)])
     return
    }
