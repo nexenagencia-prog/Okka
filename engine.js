@@ -607,6 +607,33 @@ function healPortraitSpots(d,fine,mask,layer,w,h){
  }
 }
 
+// The first point is the iris centre. Optional remaining points clip to the eyelids.
+function irisMap(layer,base,w,h){
+ const map=new Uint8Array(w*h)
+ for(const {points,radius} of layer.strokes){
+  const [[u,v],...lid]=points,x=u*w,y=v*h,r=Math.max(1,radius*Math.min(w,h))
+  const pupil=(layer.pupil??32)/100
+  for(let j=Math.max(0,Math.floor(y-r));j<Math.min(h,y+r);j++)
+   for(let i=Math.max(0,Math.floor(x-r));i<Math.min(w,x+r);i++){
+    const dist=Math.hypot(i+.5-x,j+.5-y)/r
+    if(dist>=1||dist<=pupil)continue
+    if(lid.length){
+     const a=(i+.5)/w,b=(j+.5)/h
+     let inside=false
+     for(let k=0,m=lid.length-1;k<lid.length;m=k++){
+      const [p,q]=lid[k],[s,t]=lid[m]
+      if((q>b)!==(t>b)&&a<p+(b-q)*(s-p)/(t-q))inside=!inside
+     }
+     if(!inside)continue
+    }
+    const n=j*w+i,l=base[n*4+1]
+    const weight=clamp((1-dist)/.16)*clamp((dist-pupil)/.09)*clamp((240-l)/62)*clamp((l-5)/18)
+    map[n]=Math.max(map[n],Math.round(255*weight))
+   }
+ }
+ return map
+}
+
 function retouchPortrait(pic,layers,cache={}){
  const {data:d,width:w,height:h}=pic
  const size=Math.min(w,h)
@@ -623,6 +650,21 @@ function retouchPortrait(pic,layers,cache={}){
   }
   const regions=layer.faces?.length?cache.regions:null
   const mask=portraitMap(layer,cache.detail,w,h,regions),amount=layer.amount/100
+  if(id==='iris'){
+   const tint=layer.tint||[91,146,153],mid=.25*tint[0]+.65*tint[1]+.1*tint[2]
+   for(let j=0;j<mask.length;j++){
+    if(!mask[j])continue
+    const i=j*4,l=.25*d[i]+.65*d[i+1]+.1*d[i+2]
+    const k=amount*mask[j]/255*clamp((240-l)/60)*clamp((l-5)/18)
+    const light=(layer.light??24)*.55*clamp(l/50)
+    for(let c=0;c<3;c++){
+     const v=d[i+c],edge=clamp(v-cache.detail[i+c],-20,20)
+     const color=(tint[c]-mid)*clamp((l+light)/Math.max(60,mid),0,1.25)-(v-l)
+     d[i+c]=v+k*(light+color*(layer.colorMix??0)/100+edge*(layer.sharp??20)/100)
+    }
+   }
+   continue
+  }
   if(id==='finish'&&layer.professional)healPortraitSpots(d,cache.detail,mask,layer,w,h)
   if(id==='finish'&&['matte','glass'].includes(layer.style)){
    applyEditorial(d,cache.detail,cache.tone,mask,layer,w)
@@ -728,6 +770,7 @@ function retouchPortrait(pic,layers,cache={}){
 }
 
 function portraitMap(layer,base,w,h,regions=layer.faces?.length?portraitRegions(layer.faces,w,h):null){
+ if(layer.iris)return irisMap(layer,base,w,h)
  if(!layer.auto)return brushMap(layer,w,h)
  const mask=new Uint8Array(w*h),protect=!!skinFinishes[layer.style]
  for(let i=0;i<base.length;i+=4){

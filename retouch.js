@@ -14,6 +14,7 @@ async function portraitContours(canvas){
  return faces.map(points=>{
   const poly=ids=>ids.map(i=>[points[i].x,points[i].y])
   return {
+   irises:points.length>=478?[poly([468,469,470,471,472]),poly([473,474,475,476,477])]:null,
    oval:poly([10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]),
    protect:[
     poly([33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7]),
@@ -97,6 +98,7 @@ function openRetouch(){
  }
  let dividing=false,position=.5,sliding=null,holding=null
  function align(){
+  alignEyes()
   bar.hidden=!dividing
   original.hidden=!dividing&&!compare
   if(!dividing){
@@ -143,7 +145,7 @@ function openRetouch(){
   }
   if(dividing&&e.target.closest('.rtMode button,.type button,.rtbar button,.inspect button:not([data-id="pixel"])'))divide(false)
  },true)
- const layer=()=>data[key]??={amount:tools[key][1],soft:70,strokes:[]}
+ const layer=()=>data[key]??=key==="iris"?{iris:true,amount:100,strokes:[],light:24,sharp:20,pupil:32,colorMix:0,tint:[91,146,153]}:{amount:tools[key][1],soft:70,strokes:[]}
  function save(){history.push(JSON.stringify(data));if(history.length>35)history.shift();again.length=0}
  function travel(a,b){if(!a.length)return;b.push(JSON.stringify(data));data=JSON.parse(a.pop());sync()}
  let lastRender=''
@@ -217,18 +219,140 @@ function openRetouch(){
   btn('paint').setAttribute('aria-label',action==='paint'?'Desativar pincel':'Pincel')
   btn('pan').title='Toque para comparar ou arraste para mover'
   btn('split').setAttribute('aria-pressed',dividing)
+  syncEyes(l)
   align()
   view.style.cursor=dividing?'pointer':action==='pan'?'grab':'crosshair';ring.hidden=true;paintSoon()
  }
- for(const [id,[name]] of Object.entries(tools)){
-  const b=button(q('.type'),name,()=>{key=id;radius=id==='hair'?.5:id==='heal'?1.1:id==='eyes'||id==='teeth'||id==='white'?1.6:4;compare=tone=detail=mask=false;sync()});b.dataset.id=id
+ let eye=0
+ const irisPanel=document.createElement('div')
+ q('.rtMode').style.gridTemplateColumns='1fr 1fr .8fr'
+ q('.rtMode').after(irisPanel)
+ const irisButton=button(q('.rtMode'),'Íris',()=>openEye(eye))
+ const eyeRow=document.createElement('div')
+ eyeRow.className='rtbar'
+ irisPanel.append(eyeRow)
+ const tabs=[0,1].map(n=>button(eyeRow,'Olho '+(n+1),()=>openEye(n)))
+ const findEyes=button(eyeRow,'Detectar íris',async()=>{
+  const ticket=request
+  findEyes.textContent='Buscando…'
+  try{
+   const faces=detected||await Promise.race([detectPortrait(original),new Promise((_,fail)=>setTimeout(fail,15000))])
+   if(ticket!==request||!dialog.open||key!=='iris')return
+   detected=faces
+   const span=f=>Math.hypot((f.irises[0][0][0]-f.irises[1][0][0])*w,(f.irises[0][0][1]-f.irises[1][0][1])*h)
+   const face=faces.filter(f=>f.irises).sort((a,b)=>span(b)-span(a))[0]
+   if(!face)throw Error()
+   save()
+   layer().strokes=face.irises.map(([center,...edge],slot)=>{
+    const r=edge.reduce((sum,[a,b])=>sum+Math.hypot((a-center[0])*w,(b-center[1])*h),0)/4
+    return {slot,radius:clamp(r/Math.min(w,h),.001,.25),points:[center,...face.protect[slot]]}
+   })
+   openEye(0)
+  }catch{
+   if(ticket===request)eyeHelp.textContent='Detecção indisponível. Toque no centro de cada íris usando Olho 1 e Olho 2.'
+  }finally{findEyes.textContent='Detectar íris'}
+ })
+ const eyeHelp=document.createElement('small')
+ irisPanel.append(eyeHelp)
+ const centerEye=button(irisPanel,'Ampliar olho',()=>{
+  const s=selectedEye()
+  if(!s)return
+  const [u,v]=s.points[0],k=Math.min(area.clientWidth/w,area.clientHeight/h)
+  zoom=clamp(.22*Math.min(area.clientWidth,area.clientHeight)/(s.radius*Math.min(w,h)*k),1,16)
+  x=(.5-u)*w*k*zoom;y=(.5-v)*h*k*zoom;fit()
+ })
+ const eyeInputs={}
+ const selectedEye=()=>data.iris?.strokes.find(s=>s.slot===eye)
+ function openEye(n){
+  eye=n;key='iris'
+  if(dividing)divide(false)
+  action='iris';mask=compare=detail=tone=false
+  radius=(selectedEye()?.radius??data.iris?.strokes[0]?.radius??.012)*100
+  sync()
+  q('.settings').scrollTop=0
  }
+ for(const [id,title,min,max,step] of [['size','Raio da íris',.1,25,.05],['pupil','Proteção da pupila',10,70,1],['light','Clareamento',-50,100,1],['tint','Cor'],['colorMix','Intensidade da cor',0,100,1],['sharp','Nitidez',0,100,1]]){
+  const row=document.createElement('label')
+  row.innerHTML=title+'<output></output><input>'
+  const input=eyeInputs[id]=row.lastChild
+  input.setAttribute('aria-label',title)
+  if(id==='tint'){input.type='color';input.style.height='30px'}
+  else Object.assign(input,{type:'range',min,max,step})
+  let editing=false
+  input.onchange=input.onblur=()=>editing=false
+  input.oninput=()=>{
+   if(!editing){save();editing=true}
+   if(id==='size'){
+    radius=+input.value
+    if(selectedEye())selectedEye().radius=radius/100
+   }else if(id==='tint'){
+    layer().tint=input.value.slice(1).match(/../g).map(v=>parseInt(v,16))
+    if(!layer().colorMix)layer().colorMix=35
+   }else layer()[id]=+input.value
+   compare=tone=detail=mask=false
+   sync()
+  }
+  irisPanel.append(row)
+ }
+ button(irisPanel,'Remover seleção deste olho',()=>{
+  save();layer().strokes=layer().strokes.filter(s=>s.slot!==eye);sync()
+ })
+ const markers=tabs.map(()=>{
+  const el=document.createElement('div')
+  el.className='ring';area.append(el);return el
+ })
+ function alignEyes(){
+  markers.forEach((el,n)=>{
+   const s=data.iris?.strokes.find(item=>item.slot===n)
+   el.hidden=key!=='iris'||action!=='iris'||!s||compare||dividing
+   if(el.hidden)return
+   const rect=view.getBoundingClientRect(),box=area.getBoundingClientRect()
+   const [a,b]=s.points[0],diam=2*s.radius*Math.min(rect.width,rect.height)+'px'
+   Object.assign(el.style,{width:diam,height:diam,left:rect.left-box.left+a*rect.width+'px',top:rect.top-box.top+b*rect.height+'px',opacity:n===eye?'1':'.42',borderStyle:'dashed'})
+  })
+ }
+ function syncEyes(l){
+  const active=key==='iris'
+  irisButton.setAttribute('aria-pressed',active&&action==='iris')
+  irisPanel.hidden=!active
+  q('.brushRanges').hidden=active
+  btn('erase').hidden=active
+  if(!active)return
+  tabs.forEach((b,n)=>b.setAttribute('aria-pressed',eye===n))
+  eyeHelp.textContent='Toque ou arraste no centro da pupila. O raio é individual e os ajustes valem para os dois olhos.'
+  centerEye.disabled=!selectedEye()
+  if(selectedEye())radius=selectedEye().radius*100
+  for(const [id,input] of Object.entries(eyeInputs)){
+   if(id==='tint')input.value='#'+l.tint.map(v=>v.toString(16).padStart(2,'0')).join('')
+   else {input.value=id==='size'?radius:l[id];input.previousSibling.value=input.value+'%'}
+  }
+  q('.ranges').hidden=q('.hint').hidden=true
+  if(action==='iris')q('.work small').textContent='Íris · Olho '+(eye+1)+' · Toque para posicionar'
+ }
+ function activateBrush(mode='paint'){
+  if(dividing)divide(false)
+  action=mode
+  compare=tone=detail=mask=false
+  q('.rtManual').open=true
+ }
+ function selectBrush(id){
+  if(key!==id)radius=id==='hair'?.5:id==='heal'?1.1:['eyes','teeth','white'].includes(id)?1.6:4
+  key=id
+  activateBrush()
+  sync()
+ }
+ for(const [id,[name]] of Object.entries(tools)){
+  button(q('.type'),name,()=>selectBrush(id)).dataset.id=id
+ }
+ tools.iris=['Íris',100,'Selecione a íris']
+ irisButton.dataset.id='iris'
  for(const [id,label,min,max,step] of [['radius','Raio do pincel',.3,18,.1],['amount','Intensidade',0,100,1],['pores','Microtextura · poros',50,170,1],['cleanSpots','Manchas e espinhas',0,100,1],['circles','Olheiras',0,100,1],['evenTone','Uniformizar tom',0,100,1],['glow','Brilho',0,100,1],['depth','Contraste',0,100,1],['warmth','Calor',0,100,1],['grain','Grão fino',0,100,1],['soft','Suavidade da borda',1,100,1]]){
   const row=document.createElement('label');row.innerHTML=label+'<output></output><input type="range">'
   const input=controls[id]=row.lastChild;Object.assign(input,{min,max,step});input.setAttribute('aria-label',label)
   input.onpointerdown=()=>{if(id!=='radius')save()}
   input.onkeydown=e=>{if(e.key.startsWith('Arrow')&&!e.repeat&&id!=='radius')save()}
   input.oninput=()=>{if(id==='radius')radius=+input.value;else layer()[id]=+input.value
+   if((id==='radius'||id==='soft')&&action==='pan')activateBrush()
    compare=false
    if(id!=='radius'&&id!=='soft')mask=tone=detail=false
    sync()
@@ -240,9 +364,10 @@ function openRetouch(){
   q(['radius','soft'].includes(id)?'.brushRanges':'.ranges').append(row)
  }
  for(const id of ['paint','erase','pan'])btn(id).onclick=()=>{
+  if(key==='iris'&&id!=='pan'){selectBrush('skin');return}
   action=action===id?'pan':id
   compare=mask=detail=tone=false
-  if(action!=='pan')q('.rtManual').open=true
+  if(action!=='pan')activateBrush(action)
   sync()
  }
  for(const id of ['crisp','natural','glass','matte'])btn(id).onclick=()=>{
@@ -270,7 +395,7 @@ function openRetouch(){
   option.innerHTML='<span></span><small></small>'
   option.firstChild.textContent=name;option.lastChild.textContent=description
  }
- q('.rtManual').ontoggle=()=>{if(!q('.rtManual').open)action='pan';if(dialog.open)sync()}
+ q('.rtManual').ontoggle=()=>{if(!q('.rtManual').open&&action!=='iris')action='pan';if(dialog.open)sync()}
  async function applyProfile(id){
   const ticket=++request
   const valid=()=>ticket===request&&dialog.open&&current===photo
@@ -381,6 +506,7 @@ function openRetouch(){
  },{passive:false})
  view.onpointerdown=e=>{
   if(e.button!==0||touches.size>=2)return
+  if(action==="iris"){request++;btn("apply").disabled=false}
   e.preventDefault()
   if(dividing){
    if(e.isPrimary){holding=e.pointerId;view.setPointerCapture(holding);align()}
@@ -392,7 +518,7 @@ function openRetouch(){
    if(drag?.stroke){drag.layer.strokes.pop();history.pop();paintSoon()}
    drag=null;ring.hidden=true;return
   }
-  drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:x,oy:y,paint:action!=='pan'&&!compare}
+  drag={iris:action==='iris',id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:x,oy:y,paint:action!=='pan'&&!compare}
   if(drag.paint){drag.first=point(e);drag.layer=layer();drag.erase=action==='erase'}
  }
  function strokeAt(pt){
@@ -415,7 +541,7 @@ function openRetouch(){
   }
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
   if(drag?.id!==e.pointerId)return
-  if(drag.paint){strokeAt(point(e));return}
+  if(drag.paint){const pt=point(e);if(!drag.iris)strokeAt(pt);return}
   const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy
   if(!drag.moved&&Math.hypot(dx,dy)<=7)return
   drag.moved=true;x=drag.ox+dx;y=drag.oy+dy;fit()
@@ -431,7 +557,16 @@ function openRetouch(){
   }
   if(e.pointerId!==drag?.id)return
   if(e.type==='pointerup'){
-   if(drag.paint)strokeAt(point(e))
+   if(drag.iris){
+    const pt=point(e)
+    if(pt.every(v=>v>=0&&v<=1)){
+     save()
+     const old=selectedEye()
+     const lid=old&&Math.hypot((pt[0]-old.points[0][0])*w,(pt[1]-old.points[0][1])*h)<old.radius*Math.min(w,h)?old.points.slice(1):[]
+     layer().strokes=layer().strokes.filter(s=>s.slot!==eye)
+     layer().strokes.push({slot:eye,points:[pt,...lid],radius:radius/100})
+    }
+   }else if(drag.paint)strokeAt(point(e))
    else if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<=7){
     mask=detail=tone=false;compare=!compare
    }
@@ -460,8 +595,13 @@ function openRetouch(){
   }
  }
  btn('apply').onclick=()=>commit(true)
- btn('spotsPanel').onclick=()=>{commit();focusMode(true,'skin')}
- btn('spotsPanel').title='Aplicar e abrir tratamento de pele e remoção de manchas'
+ btn('spotsPanel').onclick=()=>{
+  request++;btn('apply').disabled=false
+  commit(true)
+  selectBrush('heal')
+  btn('heal').scrollIntoView({block:'nearest'})
+ }
+ btn('spotsPanel').title='Aplicar e ativar o pincel de manchas'
  btn('cancel').onclick=()=>dialog.close()
  btn('return').innerHTML=returnIcon
  btn('return').title='Aplicar e voltar ao editor'
