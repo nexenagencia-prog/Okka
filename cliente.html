@@ -14,8 +14,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:24px;pa
 h1{font-weight:450;font-size:clamp(30px,5vw,66px);letter-spacing:-.07em;line-height:1.05;margin:0;overflow-wrap:anywhere}.count{font:12px ui-monospace,monospace;color:var(--muted);white-space:nowrap}
 #archive{max-width:1800px;margin:auto;padding:0 clamp(18px,5vw,72px) 50px;display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:22px}
 .sheet{padding:0;background:transparent;border:0;text-align:left;min-width:0;display:flex;flex-direction:column;justify-content:end;gap:8px;align-self:end}
-.photo-card{height:clamp(170px,24vw,265px);width:100%;background:var(--panel);display:grid;place-items:center;overflow:hidden;transition:background .2s;padding:8px}
-.photo-card canvas{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;transition:transform .25s}
+.photo-card{position:relative;height:clamp(170px,24vw,265px);width:100%;background:var(--panel);display:grid;place-items:center;overflow:hidden;transition:background .2s;padding:8px}
+.photo-card canvas{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:contain;transition:transform .25s}
 .sheet:hover canvas{transform:scale(.97)}.sheet:hover .photo-card{background:#dcd7cb}.sheet-label{font:11px ui-monospace,monospace;color:var(--muted);padding:0 1px}
 .status{max-width:680px;margin:50px auto;text-align:center;padding:18px;color:var(--muted)}
 #viewer{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:var(--bg);color:var(--ink);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
@@ -25,12 +25,12 @@ h1{font-weight:450;font-size:clamp(30px,5vw,66px);letter-spacing:-.07em;line-hei
 .viewer-head strong{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .navbutton{min-height:44px;min-width:44px;padding:0 16px;background:transparent;border:1px solid var(--line);border-radius:3px;transition:background .2s,color .2s;white-space:nowrap}.navbutton:hover:not(:disabled){background:var(--ink);color:var(--bg)}
 #stage{min-height:0;overflow:hidden;position:relative;display:grid;place-items:center;padding:clamp(14px,4vh,44px) clamp(12px,8vw,100px);touch-action:pan-y}
-#stage canvas{width:100%;height:100%;max-width:1100px;max-height:100%;object-fit:contain;touch-action:pan-y;animation:show .3s ease-out}
-[data-presentation="classic"] #stage{padding:10px}
+#stage canvas{position:absolute;inset:0;margin:auto;width:100%;height:100%;max-width:1260px;padding:clamp(14px,4vh,44px) clamp(12px,8vw,100px);object-fit:contain;touch-action:pan-y;animation:show .3s ease-out}
+[data-presentation="classic"] #stage canvas{padding:10px}
 .stage-status{position:absolute;inset:auto 12px;text-align:center;color:var(--muted);margin:0}output{font:12px ui-monospace,monospace;color:var(--muted);white-space:nowrap}
 body.covered canvas{visibility:hidden!important}
 @keyframes show{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-@media(max-width:730px){#archive{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}.photo-card{height:clamp(140px,38vw,230px)}.brand small{display:none}.collection-head{align-items:start;flex-direction:column;gap:10px}}
+@media(max-width:730px){#archive{grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}.photo-card{position:relative;height:clamp(140px,38vw,230px)}.brand small{display:none}.collection-head{align-items:start;flex-direction:column;gap:10px}}
 @media(max-width:340px){#archive{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){canvas,.navbutton{animation:none!important;transition:none!important}}
 @media print{body,#viewer{display:none!important}}
