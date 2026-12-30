@@ -1,3 +1,32 @@
+// Store normalized contours only. All pixel processing stays in the browser.
+let portraitDetector
+async function portraitContours(canvas){
+ const cdn='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14'
+ portraitDetector??=(async()=>{
+  const {FaceLandmarker,FilesetResolver}=await import(cdn+'/vision_bundle.mjs')
+  return FaceLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(cdn+'/wasm'),{
+   baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},
+   runningMode:'IMAGE',numFaces:5,minFaceDetectionConfidence:.55
+  })
+ })().catch(e=>{portraitDetector=null;throw e})
+ const detector=await portraitDetector
+ const faces=detector.detect(canvas).faceLandmarks
+ return faces.map(points=>{
+  const poly=ids=>ids.map(i=>[points[i].x,points[i].y])
+  return {
+   oval:poly([10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]),
+   protect:[
+    poly([33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7]),
+    poly([362,398,384,385,386,387,388,466,263,249,390,373,374,380,381,382]),
+    poly([70,63,105,66,107,55,65,52,53,46]),poly([336,296,334,293,300,276,283,282,295,285]),
+    poly([61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146]),
+    poly([98,97,2,326,327,294,278,4,48,64])
+   ],
+   eyes:[poly([33,7,163,144,145,153,154,155,133]),poly([362,382,381,380,374,373,390,249,263])]
+  }
+ })
+}
+
 function openRetouch(){
  if(!pic)return notify('Aguarde a foto carregar.')
  const photo=current,dialog=document.createElement('dialog')
@@ -18,6 +47,17 @@ function openRetouch(){
  original.className='rtOriginal';original.width=w;original.height=h
  original.getContext('2d').putImageData(base,0,0)
  view.after(original)
+ let request=0,detected
+ const geometry=skyGeometry(photo.s)
+ if(data.finish?.geometry&&data.finish.geometry!==geometry)delete data.finish
+ const detection=document.createElement('small')
+ detection.setAttribute('role','status')
+ detection.style.cssText='display:block;line-height:1.4;margin:6px 8px;color:#bdbdc3'
+ q('.rtActive').after(detection)
+ function status(){
+  const f=data.finish
+  detection.textContent=f?.professional?(f.faces.length?f.faces.length+' rosto(s) · '+f.patches.length+' ponto(s) de correção':'Por tom de pele · sem localização dos olhos'):''
+ }
  let dividing=false,position=.5,sliding=null,holding=null
  function align(){
   original.hidden=bar.hidden=!dividing
@@ -57,6 +97,9 @@ function openRetouch(){
   align()
  }
  q('.settings').addEventListener('click',e=>{
+  if(!e.target.closest('.rtStyles')&&e.target.closest('button,input')){
+   request++;btn('apply').disabled=false
+  }
   if(dividing&&e.target.closest('.type button,.rtbar button,.inspect button:not([data-id="pixel"])'))divide(false)
  },true)
  const layer=()=>data[key]??={amount:tools[key][1],soft:70,strokes:[]}
@@ -94,6 +137,11 @@ function openRetouch(){
  }
  function sync(){
   const l=layer()
+  status()
+  for(const k of ['cleanSpots','circles','evenTone']){
+   const enabled=key==='finish'&&l.professional&&(k!=='circles'||l.faces?.length)
+   controls[k].parentElement.style.display=enabled?'grid':'none'
+  }
   const active=data.finish?.auto?data.finish.style:null
   for(const id of Object.keys(profiles))btn('profile-'+id).setAttribute('aria-pressed',active===id)
   const name=profiles[active]?.[0]||btn(active)?.textContent
@@ -127,7 +175,7 @@ function openRetouch(){
  for(const [id,[name]] of Object.entries(tools)){
   const b=button(q('.type'),name,()=>{key=id;radius=id==='hair'?.5:id==='heal'?1.1:id==='eyes'||id==='teeth'||id==='white'?1.6:4;action='paint';compare=tone=detail=mask=false;sync()});b.dataset.id=id
  }
- for(const [id,label,min,max,step] of [['radius','Raio do pincel',.3,18,.1],['amount','Intensidade',0,100,1],['pores','Microtextura · poros',50,145,1],['glow','Brilho',0,100,1],['depth','Contraste',0,100,1],['warmth','Calor',0,100,1],['grain','Grão fino',0,100,1],['soft','Suavidade da borda',1,100,1]]){
+ for(const [id,label,min,max,step] of [['radius','Raio do pincel',.3,18,.1],['amount','Intensidade',0,100,1],['pores','Microtextura · poros',50,170,1],['cleanSpots','Manchas e espinhas',0,100,1],['circles','Olheiras',0,100,1],['evenTone','Uniformizar tom',0,100,1],['glow','Brilho',0,100,1],['depth','Contraste',0,100,1],['warmth','Calor',0,100,1],['grain','Grão fino',0,100,1],['soft','Suavidade da borda',1,100,1]]){
   const row=document.createElement('label');row.innerHTML=label+'<output></output><input type="range">'
   const input=controls[id]=row.lastChild;Object.assign(input,{min,max,step});input.setAttribute('aria-label',label)
   input.onpointerdown=()=>{if(id!=='radius')save()}
@@ -146,7 +194,9 @@ function openRetouch(){
  for(const id of ['paint','erase','pan'])btn(id).onclick=()=>{action=id;compare=false;if(id==='pan'&&zoom===1){zoom=2;fit()}sync()}
  for(const id of ['crisp','natural','glass','matte'])btn(id).onclick=()=>{
   save();key='finish';action='paint';compare=mask=tone=detail=false
-  const l=layer();l.auto=true;l.style=id;l.amount=({crisp:68,natural:62,glass:78,matte:83})[id];l.pores=id==='glass'?108:id==='matte'?116:100
+  const l=layer()
+  for(const k of ['professional','faces','patches','geometry','cleanSpots','circles','evenTone'])delete l[k]
+  l.auto=true;l.style=id;l.amount=({crisp:68,natural:62,glass:78,matte:83})[id];l.pores=id==='glass'?108:id==='matte'?116:100
   Object.assign(l,{glow:id==='glass'?65:35,depth:55,warmth:id==='glass'?55:36,grain:id==='matte'?32:0})
   if(!l.strokes.length)l.strokes.push({points:[],radius:0})
   sync()
@@ -168,7 +218,19 @@ function openRetouch(){
   option.firstChild.textContent=name;option.lastChild.textContent=description
  }
  q('.rtManual').ontoggle=()=>{if(dialog.open)sync()}
- function applyProfile(id){
+ async function applyProfile(id){
+  const ticket=++request
+  const valid=()=>ticket===request&&dialog.open&&current===photo
+  if(!detected){
+   detection.textContent='Localizando rosto e olhos…'
+   btn('apply').disabled=true
+   try{
+    const result=await Promise.race([portraitContours(original),new Promise(resolve=>setTimeout(()=>resolve([]),10000))])
+    if(valid())detected=result
+   }catch{if(valid())detected=[]}
+   finally{if(valid())btn('apply').disabled=false}
+  }
+  if(!valid())return
   const [,,strength,pores,lift]=profiles[id]
   menu.open=false
   q('.settings').scrollTop=0
@@ -176,7 +238,8 @@ function openRetouch(){
   const size=Math.min(w,h),d=base.data
   const fine=cache.detail??=blurRGB(d,w,h,Math.max(1,Math.round(size*.002)))
   const low=cache.tone??=blurRGB(d,w,h,Math.max(2,Math.round(size*.012)))
-  const weights=portraitMap({auto:true,style:id,strokes:[]},fine,w,h)
+  const regions=detected.length?portraitRegions(detected,w,h):null
+  const weights=portraitMap({auto:true,style:id,strokes:[]},fine,w,h,regions)
   let count=0,light=0,texture=0,uneven=0
   for(let j=0;j<weights.length;j++){
    if(weights[j]<80)continue
@@ -188,14 +251,19 @@ function openRetouch(){
    texture+=Math.min(18,Math.abs(y-(.25*d[i]+.65*d[i+1]+.1*d[i+2])))*k
   }
   if(count<Math.max(24,w*h*.002)){
-   q('.work small').textContent='Pele não identificada. Use o pincel para selecionar a área.'
+   detection.textContent=q('.work small').textContent='Pele não identificada. Use o pincel para selecionar a área.'
    return
   }
   save();key='finish';action='paint';compare=mask=tone=detail=false
   const l=layer()
   l.auto=true;l.style=id
+  l.professional=true;l.faces=detected;l.geometry=geometry
+  l.patches=portraitSpots(fine,weights,w,h,regions)
+  l.cleanSpots=id==='skin'?74:89
+  l.circles=detected.length?(id==='muse'?64:52):0
+  l.evenTone=({skin:32,bold:44,muse:59,glow:48,velvet:68})[id]||45
   l.amount=Math.round(clamp(36+strength+uneven/count*5-(light/count>195?8:0),32,id==="adaptive"?72:88))
-  l.pores=Math.round(clamp(112+pores-texture/count*4,id==='skin'?98:id==='bold'?94:78,110+Math.max(0,pores)))
+  l.pores=Math.round(clamp(119+pores-texture/count*1.15,100,130))
   l.lift=Math.round(clamp((138-light/count)*.11+lift,-7,8+lift))
   if(!l.strokes.length)l.strokes.push({points:[],radius:0})
   sync()
@@ -222,7 +290,7 @@ function openRetouch(){
  btn('pixel').onclick=()=>{zoom=view.width/w/(devicePixelRatio*Math.min(area.clientWidth/w,area.clientHeight/h));fit()}
  btn('mask').onclick=()=>{tone=detail=false;mask=!mask;compare=false;sync()}
  btn('compare').onclick=()=>{if(dividing)divide(false);compare=!compare;sync()}
- btn('undo').onclick=()=>travel(history,again)
+ btn('undo').onclick=()=>{request++;btn('apply').disabled=false;travel(history,again)}
  btn('redo').onclick=()=>travel(again,history)
  btn('reset').onclick=()=>{save();data={};sync()}
  btn('clear').onclick=()=>{save();delete data[key];sync()}

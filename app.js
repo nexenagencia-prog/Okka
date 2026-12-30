@@ -850,9 +850,16 @@ function rotate(turns=1){
  for(let i=0;i<turns;i++)for(const pt of current.s.spots||[])[pt.x,pt.y]=[1-pt.y,pt.x]
  for(let i=0;i<turns;i++){
  const c=current.s.crop
+ const finish=current.s.retouch?.finish
+ const rotateFace=finish?.geometry&&finish.geometry===skyGeometry(current.s)
  const m=current.s.skyMask
  const turnMask=m&&m.geometry===skyGeometry(current.s)
  if(c){[c.x,c.y]=[1-c.y,c.x];if(c.r)c.r=1/c.r;[c.flip,c.vertical]=[c.vertical,c.flip];[c.pitch,c.yaw]=[c.yaw,-c.pitch]}
+ if(rotateFace){
+  for(const f of finish.faces)for(const poly of [f.oval,...f.protect,...f.eyes])for(const pt of poly)[pt[0],pt[1]]=[1-pt[1],pt[0]]
+  for(const p of finish.patches){[p.x,p.y]=[1-p.y,p.x];[p.dx,p.dy]=[-p.dy,p.dx]}
+  finish.geometry=skyGeometry(current.s)
+ }
  if(turnMask){
   const src=readSky(m),dest=new Uint8Array(src.length)
   for(let y=0;y<m.h;y++)for(let x=0;x<m.w;x++)dest[x*m.h+m.h-y-1]=src[y*m.w+x]

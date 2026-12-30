@@ -126,7 +126,13 @@ function grade(pic,s,ref,ev){
  if(s.brush)localAdjust(pic,s.brush)
  if(s.glare)reduceGlare(pic)
  if(preserved||s.portrait||s.zones?.length)finishPortrait(pic,s,preserved)
- if(s.retouch)retouchPortrait(pic,s.retouch)
+ if(s.retouch){
+  const f=s.retouch.finish
+  if(f?.geometry&&f.geometry!==skyGeometry(s)){
+   const {finish,...manual}=s.retouch
+   retouchPortrait(pic,manual)
+  }else retouchPortrait(pic,s.retouch)
+ }
  if(s.skyMask&&s.skyMask.geometry===skyGeometry(s))applySky(pic,s.skyMask)
  if(ref?.filmGrain && s.mix>0){
   // Repeatable luminance grain, attenuated at both ends of the tone scale.
@@ -478,6 +484,129 @@ const skinFinishes={
  glow:  {even:.68,color:.66,contrast:1,shine:10,warm:2.4},
  velvet:{even:.93,color:.86,contrast:-2,shine:-12,warm:.4}
 }
+// Rasterize normalized regions in a common code path for preview, gallery and worker.
+function portraitRegions(faces,w,h){
+ const face=new Uint8Array(w*h),under=new Uint8Array(w*h)
+ function fill(poly,value){
+  const pts=poly.map(([x,y])=>[x*w,y*h]),ys=pts.map(p=>p[1])
+  const end=Math.min(h,Math.ceil(Math.max(...ys)))
+  for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<end;y++){
+   const xs=[]
+   for(let k=0;k<pts.length;k++){
+    const [x1,y1]=pts[k],[x2,y2]=pts[(k+1)%pts.length]
+    if((y1>y)!==(y2>y))xs.push(x1+(y-y1)*(x2-x1)/(y2-y1))
+   }
+   xs.sort((a,b)=>a-b)
+   for(let i=1;i<xs.length;i+=2)face.fill(value,y*w+clamp(Math.round(xs[i-1]),0,w),y*w+clamp(Math.round(xs[i]),0,w))
+  }
+ }
+ for(const f of faces){
+  fill(f.oval,255)
+  for(const p of f.protect){
+   const cx=p.reduce((n,a)=>n+a[0],0)/p.length,cy=p.reduce((n,a)=>n+a[1],0)/p.length
+   fill(p.map(([x,y])=>[cx+(x-cx)*1.13,cy+(y-cy)*1.34]),0)
+  }
+  for(const line of f.eyes){
+   const [x,y]=line[0],[x1,y1]=line.at(-1),dx=(x1-x)*w,dy=(y1-y)*h
+   const width=Math.hypot(dx,dy)
+   if(width<6)continue
+   const nx=-dy/width,ny=dx/width
+   // Follow the lower eyelid and taper the correction toward both corners.
+   for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],steps=Math.ceil(Math.hypot((b[0]-a[0])*w,(b[1]-a[1])*h)*2)
+    for(let j=0;j<steps;j++){
+     const t=j/steps,u=(i-1+t)/(line.length-1),gain=Math.sin(Math.PI*u)**.7
+     const px=(a[0]+(b[0]-a[0])*t)*w,py=(a[1]+(b[1]-a[1])*t)*h
+     for(let v=0;v<width*.43;v+=.65){
+      const xx=Math.round(px+nx*v),yy=Math.round(py+ny*v)
+      if(xx<0||yy<0||xx>=w||yy>=h)continue
+      const pos=yy*w+xx
+      under[pos]=Math.max(under[pos],Math.round(255*gain*Math.exp(-(((v/width-.19)/.125)**2))))
+     }
+    }
+   }
+  }
+ }
+ const r=Math.max(1,Math.round(Math.min(w,h)*.004))
+ function feather(a){
+  const tmp=new Uint8Array(a.length)
+  for(const [n,m,step,stride,src,out] of [[w,h,1,w,a,tmp],[h,w,w,1,tmp,a]]){
+   for(let y=0;y<m;y++){
+    const off=y*stride
+    let sum=0
+    for(let x=-r;x<n;x++){
+     if(x+r<n)sum+=src[off+(x+r)*step]
+     if(x-r>0)sum-=src[off+(x-r-1)*step]
+     if(x>=0)out[off+x*step]=Math.round(sum/(2*r+1))
+    }
+   }
+  }
+ }
+ feather(face);feather(under)
+ return {face,under}
+}
+
+// Detect compact local color/luminance anomalies surrounded by intact skin.
+// Save a small donor offset per point, never smooth the whole face to hide a spot.
+function portraitSpots(fine,weights,w,h,regions){
+ const found=[],size=Math.min(w,h),ring=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)])
+ const lum=i=>.25*fine[i]+.65*fine[i+1]+.1*fine[i+2]
+ for(const scale of [.008,.016,.028]){
+  const r=Math.max(4,Math.round(size*scale)),step=Math.max(1,Math.floor(r/4))
+  const offsets=ring.map(([x,y])=>Math.round(y*r)*w+Math.round(x*r))
+  for(let y=2*r;y<h-2*r;y+=step)for(let x=2*r;x<w-2*r;x+=step){
+   const j=y*w+x,i=j*4
+   if(weights[j]<50||regions?.under[j]>10)continue
+   const center=lum(i),red=fine[i]-fine[i+1]
+   let sum=0,sq=0,rs=0,n=0,hits=0,best=Infinity,donor=0
+   for(const off of offsets){
+    if(weights[j+off]<115)continue
+    const a=i+4*off,l=lum(a),color=fine[a]-fine[a+1]
+    sum+=l;sq+=l*l;rs+=color;n++
+    if(l-center>7||red-color>7)hits++
+   }
+   if(n<10||hits<9)continue
+   const avg=sum/n,sd=Math.sqrt(Math.max(0,sq/n-avg*avg)),dark=avg-center,pink=red-rs/n
+   if(sd>12||dark>53||pink>46||dark< -10)continue
+   const score=Math.max((dark-10-sd*1.7)/20,(pink-7-sd*.6)/13)
+   if(score<.19)continue
+   for(const off of offsets){
+    const a=i+off*4
+    const cost=Math.abs(lum(a)-avg)+Math.abs(fine[a]-fine[a+1]-rs/n)
+    if(weights[j+off]>150&&cost<best){best=cost;donor=off}
+   }
+   if(!donor)continue
+   found.push({x:x/w,y:y/h,r:r/size,dx:((j+donor)%w-x)/w,dy:(Math.floor((j+donor)/w)-y)/h,score:clamp(score+.38)})
+  }
+ }
+ const picks=[]
+ for(const a of found.sort((a,b)=>b.score-a.score||a.r-b.r)){
+  if(picks.length>=120)break
+  if(!picks.some(b=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h)<Math.max(a.r,b.r)*size))picks.push(a)
+ }
+ return picks
+}
+function healPortraitSpots(d,fine,mask,layer,w,h){
+ if(!layer.cleanSpots)return
+ for(const p of layer.patches||[]){
+  const x=Math.round(p.x*w),y=Math.round(p.y*h),r=Math.max(1,p.r*Math.min(w,h)*.84)
+  const dx=Math.round(p.dx*w),dy=Math.round(p.dy*h)
+  const donor=(y+dy)*w+x+dx
+  if(donor<0||donor>=w*h)continue
+  for(let yy=Math.max(0,Math.floor(y-r));yy<=Math.min(h-1,y+r);yy++)for(let xx=Math.max(0,Math.floor(x-r));xx<=Math.min(w-1,x+r);xx++){
+   if(xx+dx<0||xx+dx>=w||yy+dy<0||yy+dy>=h)continue
+   const fall=clamp((1-Math.hypot(yy-y,xx-x)/r)*2)
+   const j=yy*w+xx,k=fall*fall*(3-2*fall)*mask[j]/255*layer.cleanSpots/100*p.score*clamp(layer.amount/48)
+   if(!k)continue
+   const b=4*(j+dy*w+dx)
+   for(let c=0;c<3;c++){
+    const a=4*j+c,texture=clamp(d[b+c]-fine[b+c],-15,15)
+    d[a]+=k*(fine[donor*4+c]+texture-d[a])
+   }
+  }
+ }
+}
+
 function retouchPortrait(pic,layers,cache={}){
  const {data:d,width:w,height:h}=pic
  const size=Math.min(w,h)
@@ -488,7 +617,9 @@ function retouchPortrait(pic,layers,cache={}){
  for(const [id,layer] of active){
   if(!layer.amount||!layer.strokes.length)continue
   const finish=id==='finish'?skinFinishes[layer.style]:null
-  const mask=portraitMap(layer,cache.detail,w,h),amount=layer.amount/100
+  const regions=layer.faces?.length?portraitRegions(layer.faces,w,h):null
+  const mask=portraitMap(layer,cache.detail,w,h,regions),amount=layer.amount/100
+  if(id==='finish'&&layer.professional)healPortraitSpots(d,cache.detail,mask,layer,w,h)
   if(id==='finish'&&['matte','glass'].includes(layer.style)){
    applyEditorial(d,cache.detail,cache.tone,mask,layer,w)
    continue
@@ -513,6 +644,20 @@ function retouchPortrait(pic,layers,cache={}){
       const sheen=highlight*(crisp?17:6)
       const texture=grain*clamp(1-Math.abs(grain)/32)*(layer.pores??100)/100
       const balance=(t[a]-f[a]-delta)*.65*edge
+      if(layer.professional){
+       const style=finish||skinFinishes.skin
+       const midGain=clamp(1-Math.abs(delta)/24)
+       const volume=clamp((l-132)/95,-1,1)*style.contrast
+       const light=(layer.lift||0)+volume+style.shine*clamp((l-138)/78)
+       const fineGain=((layer.pores??100)-100)/100
+       const micro=grain*fineGain*clamp(1-Math.abs(grain)/26)
+       const even=(layer.evenTone??50)/100
+       const local=even*(clamp(delta,-9,9)*.55*style.even+clamp(t[a]-f[a]-delta,-12,12)*style.color)
+       const eye=(regions?.under[j]||0)/255*(layer.circles||0)/100
+       const lift=eye*(clamp((192-l)*.32,0,36)+clamp(delta,0,9)+(l-v)*.17)
+       shift=roll*edge*(light+style.warm*(c===0?1:c===1?0:-1)+micro+local*midGain+lift)
+       break
+      }
       if(finish){
        // Reduce uneven mid-frequency tones, retain fine detail and protect edges.
        const localColor=t[a]-f[a]-delta
@@ -578,7 +723,7 @@ function retouchPortrait(pic,layers,cache={}){
  return pic
 }
 
-function portraitMap(layer,base,w,h){
+function portraitMap(layer,base,w,h,regions=layer.faces?.length?portraitRegions(layer.faces,w,h):null){
  if(!layer.auto)return brushMap(layer,w,h)
  const mask=new Uint8Array(w*h),protect=!!skinFinishes[layer.style]
  for(let i=0;i<base.length;i+=4){
@@ -586,7 +731,9 @@ function portraitMap(layer,base,w,h){
   const cr=.713*(r-y),cb=.564*(b-y)
   const warm=clamp((cr-2)/10)*clamp((74-cr)/19)*clamp((10-cb)/14)*clamp((cb+61)/15)
   const lips=protect?clamp((g-b+7)/13)*clamp((115-r+g)/42):1
-  mask[i/4]=255*lips*warm*clamp((g-b+12)/16)*clamp((y-18)/36)*clamp((254-y)/24)
+  const skin=lips*warm*clamp((g-b+12)/16)
+  const confidence=regions?regions.face[i/4]*(.75+.25*skin):255*skin
+  mask[i/4]=confidence*clamp((y-18)/36)*clamp((254-y)/24)
  }
  return brushMap(layer,w,h,mask)
 }
