@@ -229,7 +229,37 @@ const seasonKeys=[],lrKeys=[],seasonData=[
  [[-8,5,-6],[-12,3,4],[-22,-49,-6],[0,-70,-14],[0,-60,-7],[-4,-49,-9],[0,-40,0],[6,-13,0]],-25,1],
  ['BP15','Black Piano','Paris à noite · azul profundo, luz laranja e vermelhos vivos.',
  [0,27,97,189,252],[1,48,109,181,248],[3,66,132,194,252],[6,76,143,201,255],
- [[5,23,0],[-6,27,7],[-26,-21,-6],[24,-64,-19],[6,-15,-5],[-20,-8,-10],[0,-41,0],[0,-23,0]],-13,3]
+ [[5,23,0],[-6,27,7],[-26,-21,-6],[24,-64,-19],[6,-15,-5],[-20,-8,-10],[0,-41,0],[0,-23,0]],-13,3],
+ ['Lifestyle 1','Lifestyle','Costa · mar de aço, rochas acobreadas e sombras índigo.',
+ [1,43,107,185,241],[2,62,126,194,254],[2,64,132,195,250],[10,79,140,189,240],
+ [[-4,3,0],[-9,8,3],[-22,-42,0],[12,-59,-12],[9,-12,-3],[-19,-26,-9],[0,-41,0],[0,-34,0]],-17,2],
+ ['Lifestyle 2','Lifestyle','Andes · céu pastel, lã creme e tecidos em terracota.',
+ [3,54,137,205,247],[3,66,136,199,255],[3,65,130,195,251],[11,75,126,187,242],
+ [[4,18,-6],[-7,9,4],[-23,-23,4],[-20,-46,2],[0,-15,9],[-24,-29,16],[0,-43,0],[8,-29,0]],-8,5],
+ ['Lifestyle 3','Lifestyle','Piscina natural · basalto azul, água fria e brancos suaves.',
+ [1,46,119,202,253],[1,52,119,189,255],[4,66,132,195,252],[12,82,143,196,246],
+ [[1,-6,0],[-6,9,6],[-16,-42,0],[27,-62,-12],[7,-7,-5],[-9,-24,-9],[-18,-45,0],[0,-33,0]],-16,1],
+ ['Lifestyle 4','Lifestyle','Hidroavião · prata, marfim e folhagem âmbar.',
+ [2,60,145,214,254],[3,57,128,201,255],[4,68,134,195,249],[13,78,137,186,239],
+ [[3,-4,0],[-6,9,2],[-26,-22,-4],[-37,-47,-8],[6,-35,7],[-18,-32,2],[0,-54,0],[0,-42,0]],-12,2],
+ ['Lifestyle 5','Lifestyle','Trilha · montanhas enevoadas e terra avermelhada.',
+ [2,53,139,203,248],[4,69,138,203,255],[2,62,127,194,251],[10,72,123,184,238],
+ [[3,10,0],[-10,15,5],[-30,-20,1],[-39,-46,-7],[-3,-23,7],[-25,-36,11],[0,-44,0],[0,-24,0]],-9,4],
+ ['Lifestyle 6','Lifestyle','Voo · mata azul-petróleo, névoa fria e luz marfim.',
+ [0,37,103,199,253],[0,48,113,189,255],[2,68,135,198,251],[9,83,142,194,242],
+ [[2,-4,0],[-4,8,5],[-14,-43,0],[39,-43,-24],[9,3,-11],[-17,-8,-14],[-12,-47,0],[0,-38,0]],-12,3],
+ ['Lifestyle 7','Lifestyle','Arrozais · verdes profundos, pele bronzeada e pedra clara.',
+ [2,48,119,195,253],[2,59,126,197,254],[4,67,133,196,254],[12,77,133,190,249],
+ [[5,1,0],[-5,12,3],[12,-8,1],[-13,5,-9],[12,-24,-7],[-8,-18,-8],[0,-41,0],[0,-35,0]],-6,3],
+ ['Lifestyle 8','Lifestyle','Dunas · areia clara, sombras azuladas e céu ciano.',
+ [3,59,143,211,249],[3,53,125,201,255],[6,69,134,194,247],[14,84,140,184,236],
+ [[2,2,0],[-7,7,3],[-19,-42,10],[-9,-53,0],[-6,-23,11],[-24,-33,10],[0,-42,0],[0,-35,0]],-11,2],
+ ['Lifestyle 9','Lifestyle','Entardecer · pele dourada, sombras ameixa e verde oliva.',
+ [1,45,116,193,248],[4,70,139,204,255],[1,60,125,191,247],[9,73,124,182,232],
+ [[4,4,0],[-6,12,5],[-12,-30,-6],[-23,-46,-16],[4,-33,-3],[-14,-37,-8],[0,-31,0],[5,-28,0]],-12,3],
+ ['Lifestyle 10','Lifestyle','Retrato no deserto · pele cobre, jeans azul e luz pêssego.',
+ [0,45,141,217,255],[1,56,134,207,255],[3,67,128,193,247],[10,80,129,178,234],
+ [[5,1,0],[-4,8,6],[-20,-32,7],[17,-55,-5],[5,-12,0],[-20,-12,-12],[0,-49,0],[0,-36,0]],-8,3]
 ]
 const lrStorage='okka.lightroom.v1'
 let importedLooks=[]
@@ -240,7 +270,7 @@ function registerLook(id,title,detail,look,keys){
 }
 function isCam(key){return /^CAM \d{2}$/.test(names[key])}
 const specialCollections=new Map()
-const collectionTitles={season:'Okka Cinema 2026',cam:'CAM',proOne:'PRO ONE',neo:'Neo',blackPiano:'Black Piano'}
+const collectionTitles={season:'Okka Cinema 2026',cam:'CAM',proOne:'PRO ONE',neo:'Neo',blackPiano:'Black Piano',lifestyle:'Lifestyle'}
 function lookCollection(key){
  if(specialCollections.has(key))return specialCollections.get(key)
  return isCam(key)?'cam':'season'
@@ -248,6 +278,7 @@ function lookCollection(key){
 function installLooks(){
  seasonData.forEach(([name,artist,detail,rgb,r,g,b,mixer,sat,vib],i)=>{
   registerLook('okka26-'+i,name,detail+' Referência visual: '+artist,{...clean(),curves:[rgb,r,g,b],mixer,sat,vib},seasonKeys)
+  if(artist==='Lifestyle')specialCollections.set(seasonKeys[i],'lifestyle')
   if(artist==='Black Piano')specialCollections.set(seasonKeys[i],'blackPiano')
   if(artist==='PRO ONE'||artist==='Neo')specialCollections.set(seasonKeys[i],artist==='Neo'?'neo':'proOne')
   if(name==='CAM 10')styles[seasonKeys[i]].filmGrain=10
@@ -322,7 +353,7 @@ $('xmpImport').onclick=()=>{
  show('Importar presets XMP',`<div id="lrMenu"><button class="on" id="pickXmp">Escolher arquivos .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
  <p>Selecione um ou mais arquivos do dispositivo. O Okka aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
- <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option><option value="proOne">PRO ONE</option><option value="neo">Neo</option><option value="blackPiano">Black Piano</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
+ <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option><option value="proOne">PRO ONE</option><option value="neo">Neo</option><option value="blackPiano">Black Piano</option><option value="lifestyle">Lifestyle</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
  <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar coleção .zip</button></div>
  <small>Interpretações originais do Okka. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
