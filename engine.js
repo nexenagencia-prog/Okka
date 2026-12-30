@@ -470,6 +470,14 @@ function finishPortrait({data:d,width:w,height:h},s,src){
 }
 
 // Normalized, independent portrait masks shared by preview, filmstrip and export.
+// Local luminance, chroma and texture controls for automatic skin finishes.
+const skinFinishes={
+ bold:  {even:.74,color:.64,contrast:12,shine:1,warm:1.8},
+ muse:  {even:.86,color:.90,contrast:-5,shine:2,warm:1.1},
+ skin:  {even:.58,color:.68,contrast:0,shine:0,warm:0},
+ glow:  {even:.68,color:.66,contrast:1,shine:10,warm:2.4},
+ velvet:{even:.93,color:.86,contrast:-2,shine:-12,warm:.4}
+}
 function retouchPortrait(pic,layers,cache={}){
  const {data:d,width:w,height:h}=pic
  const size=Math.min(w,h)
@@ -479,6 +487,7 @@ function retouchPortrait(pic,layers,cache={}){
  if(active.some(([id])=>['skin','even','micro','under','red','finish','heal','hair'].includes(id)))cache.tone??=blurRGB(d,w,h,Math.max(2,Math.round(size*.012)))
  for(const [id,layer] of active){
   if(!layer.amount||!layer.strokes.length)continue
+  const finish=id==='finish'?skinFinishes[layer.style]:null
   const mask=portraitMap(layer,cache.detail,w,h),amount=layer.amount/100
   if(id==='finish'&&['matte','glass'].includes(layer.style)){
    applyEditorial(d,cache.detail,cache.tone,mask,layer,w)
@@ -504,6 +513,16 @@ function retouchPortrait(pic,layers,cache={}){
       const sheen=highlight*(crisp?17:6)
       const texture=grain*clamp(1-Math.abs(grain)/32)*(layer.pores??100)/100
       const balance=(t[a]-f[a]-delta)*.65*edge
+      if(finish){
+       // Reduce uneven mid-frequency tones, retain fine detail and protect edges.
+       const localColor=t[a]-f[a]-delta
+       const volume=clamp((l-132)/95,-1,1)*finish.contrast
+       const light=(layer.lift||0)+volume+finish.shine*clamp((l-138)/78)
+       const residual=(v-f[a])*((layer.pores??100)/100-1)
+       const color=finish.warm*(c===0?1:c===1?0:-1)
+       shift=roll*edge*(light+color+delta*finish.even+clamp(localColor,-12,12)*finish.color+residual)
+       break
+      }
       if(layer.style==='adaptive'){
        const detailGain=((layer.pores??100)/100-1)*grain
        shift=roll*((layer.lift||0)+edge*(balance+delta*.65+detailGain))
@@ -561,12 +580,13 @@ function retouchPortrait(pic,layers,cache={}){
 
 function portraitMap(layer,base,w,h){
  if(!layer.auto)return brushMap(layer,w,h)
- const mask=new Uint8Array(w*h)
+ const mask=new Uint8Array(w*h),protect=!!skinFinishes[layer.style]
  for(let i=0;i<base.length;i+=4){
   const r=base[i],g=base[i+1],b=base[i+2],y=.299*r+.587*g+.114*b
   const cr=.713*(r-y),cb=.564*(b-y)
   const warm=clamp((cr-2)/10)*clamp((74-cr)/19)*clamp((10-cb)/14)*clamp((cb+61)/15)
-  mask[i/4]=255*warm*clamp((g-b+12)/16)*clamp((y-18)/36)*clamp((254-y)/24)
+  const lips=protect?clamp((g-b+7)/13)*clamp((115-r+g)/42):1
+  mask[i/4]=255*lips*warm*clamp((g-b+12)/16)*clamp((y-18)/36)*clamp((254-y)/24)
  }
  return brushMap(layer,w,h,mask)
 }

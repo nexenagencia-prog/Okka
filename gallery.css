@@ -491,14 +491,13 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
 #gallery .gInside:has(#gForm:not([hidden])) #gMessage{order:-1}
 #gallery #gForm{margin-top:0;gap:8px}
 #gallery #gName{flex:1 1 155px;min-width:0}
-#gallery #gForm button[type=submit],#rt .settings button[data-id=adaptive]{background:#f2f2f4;color:#171719}
-#rt .settings button[data-id=adaptive]{width:100%;min-height:38px;margin-bottom:8px;font-weight:600}
+#gallery #gForm button[type=submit]{background:#f2f2f4;color:#171719}
 :is(#tools [data-tool=skin],#touchTools [aria-label=Retouch]){position:relative}
 :is(#tools [data-tool=skin],#touchTools [aria-label=Retouch])::after{
- content:"PRO";position:absolute;bottom:1px;left:50%;transform:translateX(-50%);
- font:700 8px/1 "SF Pro Display",-apple-system,system-ui,sans-serif;letter-spacing:1.1px
+ content:"PRO";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ font:650 11px/1 "SF Pro Display",-apple-system,system-ui,sans-serif;letter-spacing:1.1px
 }
-:is(#tools [data-tool=skin],#touchTools [aria-label=Retouch]) svg{transform:translateY(-4px)}
+:is(#tools [data-tool=skin],#touchTools [aria-label=Retouch]) svg{display:none!important}
 
 #gallery #folderPicker{
  width:min(92%,680px);margin:clamp(16px,5vh,56px) auto;padding:clamp(16px,4%,32px);
@@ -526,3 +525,32 @@ main #panel #edit #presetActions #saveRecipe{background:var(--key);box-shadow:in
 #gallery .photoGrid button[aria-pressed=true]:before{box-shadow:0 1px 6px #0006}
 #gallery #gForm{padding:12px;background:#ffffff06;border:1px solid #ffffff0d;border-radius:14px}
 #gallery #gForm label{color:#b8b8be;font-size:12px}
+
+#rt .settings details{border-bottom:1px solid #ffffff12;padding:3px 0}
+#rt .settings summary{
+ display:flex;align-items:center;justify-content:space-between;min-height:40px;
+ font:500 13px/1.3 "SF Pro Display",-apple-system,system-ui,sans-serif;
+ letter-spacing:-.15px;list-style:none;cursor:pointer;padding:0 9px
+}
+#rt summary::-webkit-details-marker{display:none}
+#rt .settings summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.4px 1.4px 0;transform:rotate(45deg);margin:-3px 4px 0 0}
+#rt .settings details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+#rt .settings .rtMenu{border:0}
+#rt .rtMenu summary{background:#f2f2f4;color:#171719;border-radius:11px;padding:0 14px;font-weight:600}
+#rt .rtStyles{display:grid;gap:4px;padding:7px 0}
+#rt .settings .rtMenu .rtStyles button{
+ display:grid;gap:2px;position:relative;text-align:left;white-space:normal;
+ padding:9px 26px 9px 12px;min-height:46px;background:#ffffff05;
+ border:1px solid transparent;border-radius:10px;color:#f3f3f5;font:500 13px/1.25 system-ui
+}
+#rt .settings .rtStyles button small{font:400 11.5px/1.35 system-ui;color:#b7b7bb}
+#rt .settings .rtMenu .rtStyles button:is(:hover,[aria-pressed=true]){border-color:#ffffff30;background:#ffffff12}
+#rt .rtStyles button[aria-pressed=true]::after{content:'✓';position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+#rt .rtActive{padding:12px 8px 5px;color:#eee;font-size:13px;font-weight:600}
+#rt .settings .ranges{padding:0 8px 4px;border-bottom:1px solid #ffffff12}
+#rt .settings .ranges[hidden],#rt .settings .hint[hidden]{display:none!important}
+#rt .settings .proTools{margin-top:13px}
+#rt .settings .rtExtra .beauty{margin:4px 0 7px}
+#rt .settings .proStatus{text-align:center;font-size:11px}
+#rt .settings .hint{line-height:1.5;color:#bdbdbf}
+#rt .settings .rtManual .type{margin-bottom:5px}
