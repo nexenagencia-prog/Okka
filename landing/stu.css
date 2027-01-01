@@ -1,7 +1,11 @@
 [data-framer-name="Headline Row"]{transform:translateZ(0);z-index:7!important}
 #top h1{font-size:clamp(72px,8.9vw,165px);line-height:.91em;white-space:nowrap;letter-spacing:-.075em}
 #top [data-framer-name="Headline"]{width:max-content;height:auto}
-#top [data-framer-name="Hero Image"] img{object-position:center 35%!important}
+#top [data-framer-name="Hero Image"] img{object-position:center 46%!important}
 #top [data-framer-name="Hero Image"]:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0009,transparent 42%,#0006),linear-gradient(#0006,transparent 30%,#0003)}
 @media(max-width:809px){#top h1{font-size:clamp(48px,12.9vw,80px)}}
 footer [data-framer-name="Footer Image"] img{filter:brightness(.53)}
+/* Enter on the fully visible cover. Do not touch the scrolling sections. */
+#top [data-framer-appear-id], [data-framer-name="Header"] [data-framer-appear-id] {
+ opacity:1!important; transform:none!important;
+}

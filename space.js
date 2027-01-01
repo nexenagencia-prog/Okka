@@ -38,7 +38,7 @@ export async function mountSpace(){
   let code=sources[i].replace(/from"\.\/([^"]+)"/g,(_,name)=>'from"'+urls[name]+'"')
   if(i===sources.length-1){
    // Mount the original grid separately from the sample archive.
-   code+='\nexport function renderSpace(el,items){const cfg='+code.split('p(T,{bar:')[1].split('})})})}),')[0].replace(/.*?content:\{manualItems:\[.*?\],source:/s,'{bar:{showBar:true,showBottomGradient:true,showCounter:true,showSlider:true},content:{manualItems:items,source:').replace('MONOLITH','STU')+',colors:{background:`#fdfdfd`,foreground:`#16161d`,muted:`#16161d99`}};return p(T,cfg)}'
+   code+='\nexport function renderSpace(el,items){const cfg='+code.split('p(T,{bar:')[1].split('})})})}),')[0].replace(/.*?content:\{manualItems:\[.*?\],source:/s,'{bar:{showBar:true,showBottomGradient:true,showCounter:true,showSlider:true},content:{manualItems:items,source:').replace('MONOLITH','STUU')+',colors:{background:`#fdfdfd`,foreground:`#16161d`,muted:`#16161d99`}};return p(T,cfg)}'
   }
   urls[manifest[i][0]]=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
  }

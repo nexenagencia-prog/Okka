@@ -10,7 +10,7 @@ function translate(n){
  let value=dict[key]
  if(k==="process"&&key==="a"&&parent.previousElementSibling?.previousElementSibling)value="como"
  if(k==="agency"&&parent.closest("h3")){if(key==="the")value=parent.parentElement.children.length===5?"o":"suas";if(key==="at")value="agora";if(key==="long")value="seu";if(key==="Work")value="Compartilhe";if(key==="on")value="agora"}
- if(!value&&key==='Ardor')value='STU'
+ if(!value&&key==='Ardor')value='STUU'
  if(!value&&['agency','Footer','Header'].includes(k)&&/^\d\d:\d\d$/.test(key)&&!dict[key]&&!['09:15','11:00','13:30','15:45','17:30'].includes(key))value=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})
  if(typeof value==='string'){n.data=n.data.replace(key,value);done.set(n,n.data)}
 }

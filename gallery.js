@@ -483,7 +483,7 @@ function showImage(p,i){
    worker=new Worker('engine.js')
    const blob=await render(entry,worker,{kind:a.s.upscale?'enlarge':'extreme',png:mode==='png'})
    if(version!==id)return
-   const name=a.name.replace(/\.[^.]+$/,'')+'-STU.'+(mode==='png'?'png':'jpg')
+   const name=a.name.replace(/\.[^.]+$/,'')+'-STUU.'+(mode==='png'?'png':'jpg')
    if(mode!=='share'){download(blob,name);status.textContent='Download solicitado';return}
    const data={files:[new File([blob],name,{type:blob.type})]}
    if(!navigator.share||!navigator.canShare?.(data)){
@@ -1126,7 +1126,7 @@ function actions(all){
  }
  tile('save',all?'Selecionar e salvar na Galeria':'Salvar cópia na Galeria','Galeria local',()=>saveGalleryCopy(!all))
  tile('download',all?'Baixar todas em ZIP':'Baixar foto',all?'JPEG · ZIP':'JPEG · Original',()=>batch(all?photos.slice():[current],all?'zip':'one',null,{
-  folder:folderSafe(project?.name||'STU')||'STU',individualSize:true
+  folder:folderSafe(project?.name||'STUU')||'STUU',individualSize:true
  }))
  if(all)tile('sync','Aplicar efeito em todas','Em todas',()=>$('apply').click())
  else tile('send','Enviar foto',navigator.share?'Compartilhar':'Baixar JPEG',()=>batch([current],navigator.share?'share':'one',null,{individualSize:true}))

@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
-<title>STU · Galeria privada</title>
+<title>STUU · Galeria privada</title>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
 :root{color-scheme:light;--bg:#eeeae1;--ink:#292622;--muted:#6f6b63;--line:#29262225;--panel:#f5f2eb}
@@ -40,12 +40,12 @@ body.covered canvas{visibility:hidden!important}
 @media print{#space{display:none!important}}
 </style></head>
 <body>
-<header><div class="brand">STU <small>Space / Galeria privada</small></div><span id="headerCount" class="count"></span></header>
+<header><div class="brand">STUU <small>Space / Galeria privada</small></div><span id="headerCount" class="count"></span></header>
 <section class="collection-head" hidden><h1>Galeria privada</h1><span class="count" id="collectionCount"></span></section>
 <p class="status" id="archiveStatus" role="status">Abrindo galeria…</p>
 <main id="archive" aria-label="Fotografias selecionadas"></main>
 <dialog id="viewer" aria-label="Visualizador de fotografia">
- <div class="viewer-head"><strong id="viewerTitle">STU Space</strong><button id="closeView" class="navbutton">Voltar à galeria</button></div>
+ <div class="viewer-head"><strong id="viewerTitle">STUU Space</strong><button id="closeView" class="navbutton">Voltar à galeria</button></div>
  <div id="stage"><canvas id="large" hidden aria-label="Prévia da fotografia"></canvas><p class="stage-status" role="status"></p></div>
  <div class="viewer-foot"><button id="prev" class="navbutton" aria-label="Foto anterior">← Anterior</button><output aria-live="polite"></output><button id="next" class="navbutton" aria-label="Próxima foto">Próxima →</button></div>
 </dialog>
@@ -116,7 +116,7 @@ function returnGrid(){
 read().then(r=>r.json()).then(data=>{
  meta=data;classic=data.presentation!=='editorial';document.documentElement.dataset.presentation=classic?'classic':'editorial'
  document.querySelector('#headerCount').textContent='Visualização privada'
- document.querySelector('#viewerTitle').textContent=data.title;document.title=data.title+' · STU Space'
+ document.querySelector('#viewerTitle').textContent=data.title;document.title=data.title+' · STUU Space'
  if(classic){archiveStatus.hidden=true;closeView.hidden=true;openViewer(0)}else import('./space.js').then(m=>m.mountSpace()).catch(err=>{console.warn(err);document.querySelector('#space')?.remove();buildArchive()})
 }).catch(e=>archiveStatus.textContent=e.message)
 prev.onclick=()=>display(index-1);next.onclick=()=>display(index+1);closeView.onclick=returnGrid

@@ -105,7 +105,7 @@
  function openCamera(){
   if(modal.open)modal.close()
   const dialog=document.createElement('dialog')
-  dialog.setAttribute('aria-label','Câmera STU')
+  dialog.setAttribute('aria-label','Câmera STUU')
   dialog.style.cssText='position:fixed;inset:0;margin:auto;width:100vw;height:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:#101011;color:white;overflow:hidden;transform:none'
   const root=dialog.appendChild(document.createElement('div')).attachShadow({mode:'open'})
   root.innerHTML=`
@@ -145,7 +145,7 @@
    @media(max-height:510px){main{grid-template:40px minmax(0,1fr) 56px/200px minmax(0,1fr);gap:5px}#snap{width:54px;height:54px}aside{padding:6px;gap:4px}}
    </style>
    <main>
-    <header><button id="exit">‹ Voltar</button><strong>STU</strong><button id="swap" disabled>Trocar câmera</button></header>
+    <header><button id="exit">‹ Voltar</button><strong>STUU</strong><button id="swap" disabled>Trocar câmera</button></header>
     <figure><video muted playsinline></video><canvas hidden></canvas><canvas id="gpu" hidden></canvas><section><span role="status"></span><button id="retry" hidden>Tentar novamente</button></section><div id="notice" role="status"></div></figure>
     <aside><nav><button id="presets">Presets</button><button id="settings">Ajustes</button></nav>
     <article id="looks"><select aria-label="Pasta de presets"></select><div></div></article>
@@ -242,7 +242,7 @@
    const token=epoch
    q('#notice').textContent='';q('#swap').disabled=true;q('#hardware').replaceChildren()
    status('Abrindo câmera…')
-   if(!navigator.mediaDevices?.getUserMedia)return fail('Abra a STU em HTTPS em um navegador com acesso à câmera.')
+   if(!navigator.mediaDevices?.getUserMedia)return fail('Abra a STUU em HTTPS em um navegador com acesso à câmera.')
    try{
     const still=typeof ImageCapture==='function'&&ImageCapture.prototype.takePhoto
     const source=await navigator.mediaDevices.getUserMedia({audio:false,video:{
@@ -400,7 +400,7 @@
     }
     if(token!==epoch)return
     if(!blob)throw Error()
-    const file=new File([blob],'STU-'+Date.now()+({ 'image/png':'.png','image/webp':'.webp' }[blob.type]||'.jpg'),{type:blob.type})
+    const file=new File([blob],'STUU-'+Date.now()+({ 'image/png':'.png','image/webp':'.webp' }[blob.type]||'.jpg'),{type:blob.type})
     close()
     projectImport([{...item(file,file.name),s}])
    }catch{if(token===epoch)fail('Não foi possível capturar a foto.')}

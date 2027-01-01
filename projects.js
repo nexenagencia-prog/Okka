@@ -5,7 +5,7 @@ const desktop=matchMedia('(min-width:821px)')
 const mat=$('mat'),wideBtn=$('wideBtn')
 const workspaceShades=[
  ['Branco','#ffffff'],['Cinza claro','#bfbfbf'],['Cinza médio','#808080'],
- ['Cinza escuro','#404040'],['Cinza mais escuro','#202020'],['STU','#111112'],['Preto','#000000']
+ ['Cinza escuro','#404040'],['Cinza mais escuro','#202020'],['STUU','#111112'],['Preto','#000000']
 ]
 let workspaceIndex=-1
 function setWorkspace(i){
@@ -17,7 +17,7 @@ function setWorkspace(i){
  try{localStorage.setItem('okka.background',name)}catch{}
 }
 try{
- const savedShade=['Okka','NIVES'].includes(localStorage.getItem('okka.background'))?'STU':localStorage.getItem('okka.background')
+ const savedShade=['Okka','NIVES','STU'].includes(localStorage.getItem('okka.background'))?'STUU':localStorage.getItem('okka.background')
  const savedIndex=workspaceShades.findIndex(([name])=>name===savedShade)
  if(savedIndex>=0)setWorkspace(savedIndex)
 }catch{}

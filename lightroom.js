@@ -279,7 +279,7 @@ function registerLook(id,title,detail,look,keys){
 }
 function isCam(key){return /^CAM \d{2}$/.test(names[key])}
 const specialCollections=new Map()
-const collectionTitles={season:'STU Cinema 2026',cam:'CAM',proOne:'PRO ONE',neo:'Neo',blackPiano:'Black Piano',lifestyle:'Lifestyle'}
+const collectionTitles={season:'STUU Cinema 2026',cam:'CAM',proOne:'PRO ONE',neo:'Neo',blackPiano:'Black Piano',lifestyle:'Lifestyle'}
 function lookCollection(key){
  if(specialCollections.has(key))return specialCollections.get(key)
  return isCam(key)?'cam':'season'
@@ -360,11 +360,11 @@ function parseLook(xml,fileName){
 }
 $('xmpImport').onclick=()=>{
  show('Importar presets XMP',`<div id="lrMenu"><button class="on" id="pickXmp">Escolher arquivos .xmp</button><input type="file" hidden id="lrFiles" multiple accept=".xmp">
- <p>Selecione um ou mais arquivos do dispositivo. A STU aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
+ <p>Selecione um ou mais arquivos do dispositivo. A STUU aproxima os ajustes de luz, cor, HSL e curvas. Máscaras e perfis ficam de fora.</p>
  <p id="lrStatus" role="status"></p>
  <label for="lrSelect">Coleção</label><select id="lrGroup"><option value="season">Cinema 2026</option><option value="cam">CAM</option><option value="proOne">PRO ONE</option><option value="neo">Neo</option><option value="blackPiano">Black Piano</option><option value="lifestyle">Lifestyle</option></select><label for="lrSelect">Preset</label><select id="lrSelect"></select><p id="lrNote"></p>
  <div class="row"><button id="lrOne">Baixar .xmp</button><button id="lrZip">Baixar coleção .zip</button></div>
- <small>Interpretações originais da STU. O resultado pode variar entre os editores.</small></div>`)
+ <small>Interpretações originais da STUU. O resultado pode variar entre os editores.</small></div>`)
  const list=$('lrSelect'),input=$('lrFiles'),status=$('lrStatus'),pick=$('pickXmp')
  const group=$('lrGroup')
  group.value=Object.hasOwn(collectionTitles,activeFolder)?activeFolder:lookCollection(current.s.preset)
@@ -383,7 +383,7 @@ $('xmpImport').onclick=()=>{
  group.onchange()
  $('lrOne').onclick=()=>download(xmpFor(selected()),names[seasonKeys[selected()]]+'.xmp')
  $('lrZip').onclick=async()=>{
-  const zip=archive(),file=group.value==='season'?'STU-Cinema-2026.zip':collectionTitles[group.value]+'.zip'
+  const zip=archive(),file=group.value==='season'?'STUU-Cinema-2026.zip':collectionTitles[group.value]+'.zip'
   for(const i of Array.from(list.options,o=>Number(o.value)))await zip.add(names[seasonKeys[i]]+'.xmp',xmpFor(i))
   download(zip.finish(),file)
  }
